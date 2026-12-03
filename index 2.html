@@ -1,0 +1,972 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0a0e0c">
+<meta name="description" content="Clone Craft 3D turns your photos of people, cars, trucks, furniture and kitchens into custom 3D printed models.">
+<title>Clone Craft 3D | Turn Your Memories &amp; Ideas Into 3D</title>
+<style>
+  :root{
+    --bg:#0a0e0c; --bg2:#0e1411; --card:#121a16; --card2:#17211c; --line:#212e27;
+    --text:#e2e9e5; --muted:#8a9c92; --accent:#4fa57c; --btn:#2b7653; --btn2:#348b63; --btn-text:#eef6f1;
+    --warn:#c9a24a; --bad:#c9605a; --ok:#4fa57c; --radius:14px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.6;min-height:100vh;display:flex;flex-direction:column}
+  a{color:var(--accent)}
+  h1,h2,h3{line-height:1.2;margin:0}
+  h1{font-size:clamp(2rem,5vw,3.2rem);letter-spacing:-.02em}
+  h2{font-size:clamp(1.5rem,3vw,2rem);letter-spacing:-.01em;margin-bottom:6px}
+  .muted{color:var(--muted)} .sub{color:var(--muted);margin:0 0 26px}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+  header{position:sticky;top:0;z-index:20;background:rgba(10,14,12,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+  .hbar{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 20px;max-width:1080px;margin:0 auto;flex-wrap:wrap}
+  .logo{font-weight:800;font-size:1.15rem;text-decoration:none;color:var(--text);letter-spacing:.3px}
+  .logo span{color:var(--accent)}
+  nav{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+  nav a{color:var(--muted);text-decoration:none;padding:8px 12px;border-radius:8px;font-size:.95rem}
+  nav a:hover{color:var(--text);background:var(--card)}
+  nav a.on{color:var(--text);background:var(--card2)}
+  .badge-n{display:inline-block;min-width:20px;padding:0 6px;border-radius:99px;background:var(--btn);color:var(--btn-text);font-size:.75rem;text-align:center;margin-left:4px}
+  button,.btn{font:inherit;font-weight:650;background:var(--btn);color:var(--btn-text);border:0;padding:11px 20px;border-radius:10px;cursor:pointer;text-decoration:none;display:inline-block;transition:background .15s}
+  button:hover,.btn:hover{background:var(--btn2)}
+  button.ghost,.btn.ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
+  button.ghost:hover{background:var(--card)}
+  button.sm{padding:6px 12px;font-size:.85rem}
+  button:disabled{opacity:.55;cursor:wait}
+  .view{display:none;padding:44px 0 70px;flex:1}
+  .view.on{display:block;animation:fade .25s ease}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  @media (prefers-reduced-motion:reduce){.view.on{animation:none}html{scroll-behavior:auto}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:22px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px}
+  .tag{display:inline-block;font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);margin-bottom:10px}
+
+  /* hero */
+  .hero{background:radial-gradient(900px 420px at 80% 0%,rgba(43,118,83,.18),transparent 70%)}
+  .hero-grid{display:grid;grid-template-columns:1.05fr 1fr;gap:36px;align-items:center}
+  @media(max-width:860px){.hero-grid{grid-template-columns:1fr}}
+  .hero p.lead{color:var(--muted);font-size:1.12rem;margin:16px 0 26px;max-width:520px}
+  .cta{display:flex;gap:12px;flex-wrap:wrap}
+  .trust{display:flex;gap:22px;margin-top:28px;flex-wrap:wrap;color:var(--muted);font-size:.9rem}
+  .trust b{color:var(--text);display:block;font-size:1.05rem}
+
+  /* 3D viewer */
+  .vcard{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+  .viewer{position:relative;height:clamp(300px,42vw,430px);cursor:grab;background:radial-gradient(circle at 50% 70%,rgba(43,118,83,.18),transparent 65%)}
+  .viewer:active{cursor:grabbing}
+  .viewer canvas{width:100%;height:100%;display:block;touch-action:pan-y}
+  .v-fallback{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);padding:20px;text-align:center}
+  .vhint{position:absolute;left:12px;bottom:10px;font-size:.78rem;color:var(--muted);pointer-events:none}
+  .vctl{padding:12px 14px;border-top:1px solid var(--line);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .chip{background:transparent;color:var(--muted);border:1px solid var(--line);padding:6px 12px;border-radius:99px;font-size:.85rem;font-weight:600}
+  .chip:hover{color:var(--text);background:var(--card)}
+  .chip.on{background:var(--btn);color:var(--btn-text);border-color:var(--btn)}
+  .sw{width:24px;height:24px;border-radius:50%;border:2px solid var(--line);padding:0;cursor:pointer}
+  .sw.on{border-color:var(--text)}
+  .swrow{display:flex;gap:8px;align-items:center}
+  .vcap{padding:0 14px 12px;font-size:.8rem;color:var(--muted)}
+
+  /* cards & lists */
+  .step-n{width:34px;height:34px;border-radius:50%;background:var(--card2);border:1px solid var(--line);display:grid;place-items:center;color:var(--accent);font-weight:800;margin-bottom:12px}
+  .card h3{margin-bottom:6px;font-size:1.1rem}
+  .card p{margin:0;color:var(--muted);font-size:.95rem}
+  .prow{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px dashed var(--line)}
+  .prow:last-child{border-bottom:0}.prow b{color:var(--accent);white-space:nowrap}
+  .card h4{margin:16px 0 4px;color:var(--muted);font-size:.78rem;text-transform:uppercase;letter-spacing:.08em}
+  .card ul{margin:8px 0 0;padding-left:20px;color:var(--muted);font-size:.93rem}
+  section.blk{margin-top:56px}
+  details{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 18px;margin-bottom:10px}
+  summary{cursor:pointer;font-weight:650}
+  details p{color:var(--muted);margin:10px 0 0}
+  details p b{color:var(--text)}
+  .cta-band{margin-top:60px;text-align:center;padding:38px 20px;background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:var(--radius)}
+  .cta-band p{color:var(--muted);margin:8px 0 20px}
+
+  /* forms */
+  form{display:grid;gap:15px}
+  label{display:grid;gap:6px;font-size:.88rem;color:var(--muted)}
+  input,select,textarea{font:inherit;background:var(--bg2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:11px 12px;width:100%}
+  input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:0;border-color:transparent}
+  textarea{min-height:96px;resize:vertical}
+  input[type=file]{padding:9px}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .row3{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:14px}
+  @media(max-width:600px){.row,.row3{grid-template-columns:1fr}}
+  .msg{padding:11px 14px;border-radius:10px;font-size:.92rem;display:none}
+  .msg.ok{display:block;background:#10241a;color:#8fd4af;border:1px solid #1d4430}
+  .msg.err{display:block;background:#2a1613;color:#f0a8a2;border:1px solid #4a2420}
+  .est{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+  .est strong{color:var(--accent);font-size:1.4rem}
+  .thumbs{display:flex;gap:6px;flex-wrap:wrap}
+  .thumbs img{width:54px;height:54px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
+  .prog{height:6px;background:var(--bg2);border-radius:9px;overflow:hidden;display:none}
+  .prog i{display:block;height:100%;width:0;background:var(--btn2);transition:width .2s}
+
+  /* order page */
+  .order-grid{display:grid;grid-template-columns:1fr 1.05fr;gap:24px;align-items:start}
+  @media(max-width:900px){.order-grid{grid-template-columns:1fr}}
+  .sticky{position:sticky;top:84px}
+  @media(max-width:900px){.sticky{position:static}}
+
+  /* cart */
+  .cart-grid{display:grid;grid-template-columns:1.1fr 1fr;gap:24px;align-items:start}
+  @media(max-width:900px){.cart-grid{grid-template-columns:1fr}}
+  .citem{display:grid;grid-template-columns:1fr auto auto;gap:14px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line)}
+  .citem:last-child{border-bottom:0}
+  .cprice{color:var(--accent);font-weight:700;white-space:nowrap}
+  .lost{color:var(--warn);font-size:.85rem}
+  .total{display:flex;justify-content:space-between;padding-top:14px;font-size:1.1rem}
+
+  /* auth + profile */
+  .auth{max-width:420px;margin:0 auto}
+  .tabs{display:flex;gap:6px;margin-bottom:18px}
+  .tabs button{flex:1}
+  .pf-grid{display:grid;grid-template-columns:340px 1fr;gap:24px;align-items:start}
+  @media(max-width:900px){.pf-grid{grid-template-columns:1fr}}
+  .avatar{width:56px;height:56px;border-radius:50%;background:var(--btn);color:var(--btn-text);display:grid;place-items:center;font-weight:800;font-size:1.3rem}
+  .order-card{border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:12px;background:var(--bg2)}
+  .order-top{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center}
+  .status{font-size:.78rem;font-weight:700;padding:3px 10px;border-radius:99px;border:1px solid var(--line);background:var(--card2)}
+  .s-new{color:#9db3a7}.s-quoted,.s-approved{color:var(--warn)}.s-scanning,.s-printing{color:#7fb7d4}.s-ready,.s-completed{color:var(--ok)}.s-cancelled{color:var(--bad)}
+  .olines{margin:10px 0 0;padding-left:18px;color:var(--muted);font-size:.9rem}
+  .done{text-align:center;max-width:520px;margin:30px auto}
+  .check{width:64px;height:64px;border-radius:50%;background:var(--btn);display:grid;place-items:center;margin:0 auto 18px;font-size:1.9rem;color:var(--btn-text)}
+
+  #banner{display:none;background:#241d0f;border-bottom:1px solid #4a3b18;color:#e6cf93;padding:10px 20px;font-size:.9rem;text-align:center}
+  #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:var(--card2);border:1px solid var(--line);color:var(--text);padding:12px 20px;border-radius:12px;opacity:0;pointer-events:none;transition:.25s;z-index:50;max-width:90vw}
+  #toast.show{opacity:1;transform:translateX(-50%)}
+  footer{border-top:1px solid var(--line);padding:30px 20px;text-align:center;color:var(--muted);font-size:.9rem}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="hbar">
+    <a class="logo" href="#/home">Clone <span>Craft 3D</span></a>
+    <nav id="nav">
+      <a href="#/home" data-v="home">Home</a>
+      <a href="#/pricing" data-v="pricing">Pricing</a>
+      <a href="#/guide" data-v="guide">Photo guide</a>
+      <a href="#/order" data-v="order">Order</a>
+      <a href="#/cart" data-v="cart">Cart<span class="badge-n" id="cartBadge" hidden>0</span></a>
+      <a href="admin.html" id="adminLink" hidden>Admin</a>
+      <a href="#/profile" data-v="profile" id="acctLink">Log in</a>
+    </nav>
+  </div>
+</header>
+<div id="banner"></div>
+
+<!-- ============ HOME ============ -->
+<main class="view hero" id="v-home">
+  <div class="wrap">
+    <div class="hero-grid">
+      <div>
+        <span class="tag">Custom 3D printed models</span>
+        <h1>Turn your memories &amp; ideas into 3D.</h1>
+        <p class="lead">Send us photos of yourself, your family, your car, truck, furniture or even your kitchen. We scan, model and print it as a miniature you can hold.</p>
+        <div class="cta">
+          <a class="btn" href="#/order">Start your order</a>
+          <a class="btn ghost" href="#/pricing">See pricing</a>
+        </div>
+        <div class="trust">
+          <div><b>Single or multicolour</b>your choice of finish</div>
+          <div><b>Groups welcome</b>+$10 per extra person</div>
+          <div><b>From $40</b>starting price</div>
+        </div>
+      </div>
+      <div class="vcard">
+        <div class="viewer" id="heroViewer" role="img" aria-label="Interactive 3D preview of a printed miniature"><div class="vhint">Drag to rotate</div></div>
+        <div class="vctl" id="heroTabs"></div>
+        <div class="vctl" style="border-top:0;padding-top:0">
+          <button class="chip on" id="heroMulti">Multicolour</button>
+          <button class="chip" id="heroSingle">Single colour</button>
+          <span class="swrow" id="heroSw" hidden></span>
+        </div>
+        <div class="vcap">Illustrative preview. Your model is built from your own photos.</div>
+      </div>
+    </div>
+
+    <section class="blk">
+      <span class="tag">How it works</span>
+      <h2>From photos to a model in your hands</h2>
+      <p class="sub">Four simple steps.</p>
+      <div class="grid">
+        <div class="card"><div class="step-n">1</div><h3>Choose &amp; build</h3><p>Pick a person, group, object or photo-to-3D model and see a live preview.</p></div>
+        <div class="card"><div class="step-n">2</div><h3>Upload your photos</h3><p>Follow our photo guide and add 20 to 60 clear photos from all angles.</p></div>
+        <div class="card"><div class="step-n">3</div><h3>We quote &amp; scan</h3><p>We review your photos, confirm your final quote and create your 3D model.</p></div>
+        <div class="card"><div class="step-n">4</div><h3>Printed &amp; delivered</h3><p>Your model is printed and finished, then picked up or shipped to you.</p></div>
+      </div>
+    </section>
+
+    <section class="blk">
+      <span class="tag">What we make</span>
+      <h2>Anything worth keeping in miniature</h2>
+      <p class="sub">Tap one to start an order.</p>
+      <div class="grid">
+        <a class="card" href="#/order" data-pick="person" style="text-decoration:none;color:inherit"><h3>People &amp; groups</h3><p>You, your family, friends or a special group pose. From $40.</p></a>
+        <a class="card" href="#/order" data-pick="object" style="text-decoration:none;color:inherit"><h3>Cars, trucks &amp; furniture</h3><p>Your favourite vehicle or piece of furniture, in detail. From $40.</p></a>
+        <a class="card" href="#/order" data-pick="object" style="text-decoration:none;color:inherit"><h3>Kitchens &amp; scenes</h3><p>Miniature rooms and custom objects of any kind. From $40.</p></a>
+        <a class="card" href="#/order" data-pick="photo" style="text-decoration:none;color:inherit"><h3>Photo to 3D model</h3><p>Send photos and we create a custom 3D model. From $40.</p></a>
+      </div>
+    </section>
+
+    <section class="blk">
+      <span class="tag">FAQ</span>
+      <h2>Good to know</h2>
+      <p class="sub"></p>
+      <details><summary>How many photos do I need?</summary><p>Objects: at least 20 to 40 clear photos. One person: around 20 to 50. Groups: around 25 to 60+. More good photos are better than missing angles.</p></details>
+      <details><summary>Can I order a group or family?</summary><p>Yes. Everyone stays together in one final pose. Single-colour groups start at $50 for 2 and $60 for 3 people, and each extra person is +$10.</p></details>
+      <details><summary>Is the price final?</summary><p>Prices are starting prices. The final price depends on model size, level of detail, number of people, multicolour needs, modelling difficulty and finishing. You get a confirmed quote after we review your photos.</p></details>
+      <details><summary>How does shipping work?</summary><p>Shipping is charged separately and calculated from parcel size, weight and delivery location. Local pickup is available where offered, and express shipping costs extra.</p></details>
+      <details><summary>Do I pay on the website?</summary><p>No. You place your order, we review your photos and send you a quote, and then you are invoiced.</p></details>
+    </section>
+
+    <div class="cta-band">
+      <h2>Ready to see yourself in 3D?</h2>
+      <p>Build your model, add it to your cart and we will take it from there.</p>
+      <a class="btn" href="#/order">Build my model</a>
+    </div>
+  </div>
+</main>
+
+<!-- ============ PRICING ============ -->
+<main class="view" id="v-pricing">
+  <div class="wrap">
+    <span class="tag">Pricing</span>
+    <h2>Simple, clear pricing</h2>
+    <p class="sub">All prices are starting prices. Your final quote is confirmed after we review your photos.</p>
+    <div class="grid">
+      <div class="card"><h3>Single-colour models</h3>
+        <h4>People</h4>
+        <div class="prow"><span>1 Person</span><b>$40</b></div><div class="prow"><span>2 People</span><b>$50</b></div><div class="prow"><span>3 People</span><b>$60</b></div>
+        <h4>Objects &amp; custom models</h4>
+        <div class="prow"><span>Small object</span><b>From $40</b></div><div class="prow"><span>Medium object</span><b>From $50</b></div><div class="prow"><span>Large / detailed object</span><b>From $70</b></div>
+      </div>
+      <div class="card"><h3>Multicolour models</h3>
+        <h4>People</h4>
+        <div class="prow"><span>1 Person</span><b>$60</b></div><div class="prow"><span>2 People</span><b>$70</b></div><div class="prow"><span>3 People</span><b>$80</b></div>
+        <h4>Objects &amp; custom models</h4>
+        <div class="prow"><span>Small object</span><b>From $60</b></div><div class="prow"><span>Medium object</span><b>From $70</b></div><div class="prow"><span>Large / detailed object</span><b>From $80</b></div>
+      </div>
+      <div class="card"><h3>Photo to 3D model</h3>
+        <p>Send us your photos and we'll turn your object or person into a custom 3D creation!</p>
+        <div class="prow" style="margin-top:10px"><span>Basic model</span><b>From $40</b></div><div class="prow"><span>Detailed model</span><b>From $50 to $70</b></div><div class="prow"><span>Highly detailed / complex</span><b>Custom quote</b></div>
+      </div>
+    </div>
+    <div class="grid" style="margin-top:16px">
+      <div class="card"><h3>Extra person</h3><p>Add another person to your model: <b style="color:var(--accent)">+$10 per person</b></p></div>
+      <div class="card"><h3>Shipping</h3><p>Shipping is charged separately, calculated by parcel size, weight and delivery location.</p>
+        <ul><li>Local pickup: available where offered</li><li>Standard shipping: calculated separately</li><li>Express shipping: available at additional cost</li></ul></div>
+      <div class="card"><h3>Please note</h3><p>The final price may vary depending on:</p>
+        <ul><li>Model size</li><li>Level of detail</li><li>Number of people</li><li>Multicolour requirements</li><li>Design / modelling difficulty</li><li>Finishing requirements</li></ul></div>
+    </div>
+    <div class="cta-band"><h2>Ready to order?</h2><p>See an instant starting price as you build.</p><a class="btn" href="#/order">Build my model</a></div>
+  </div>
+</main>
+
+<!-- ============ PHOTO GUIDE ============ -->
+<main class="view" id="v-guide">
+  <div class="wrap" style="max-width:820px">
+    <span class="tag">Photo guide</span>
+    <h2>How to take your photos</h2>
+    <p class="sub">Same pose + same position + clear photos + good lighting + photos from ALL around = a better 3D model.</p>
+    <details open><summary>Photos of a person or group</summary>
+      <p><b>1. Choose your pose.</b> Pick the exact pose for the final model. For a group, everyone stands or sits together in their final pose. Keep the same pose, facial expression, clothing and position for every photo. Don't mix standing and sitting or change poses between angles.</p>
+      <p><b>2. Good lighting.</b> Bright, even lighting with faces, hair and clothes clearly visible. Avoid dark rooms, strong shadows, direct flash, very bright sunlight and reflections.</p>
+      <p><b>3. All angles.</b> Slowly move around the person or group and photograph the front, front-right, right side, back-right, back, back-left, left side and front-left, plus a few from slightly above and slightly below. Don't just take 2 or 3 photos.</p>
+      <p><b>4. Plenty of photos.</b> One person: about 20 to 50 clear photos. Group: about 25 to 60+, depending on the number of people.</p>
+      <p><b>5. Groups.</b> Everyone stays together in the same final pose. Don't swap positions or change poses between photos, and keep the distance between people consistent.</p>
+      <p><b>6. Extra detail photos.</b> After the all-around shots, take a few closer photos of the face, hair, clothing, shoes, accessories and special details.</p>
+      <p><b>7. Keep it clear.</b> Hold the camera steady, keep everyone in focus, make sure nobody covers another person, and avoid extreme zoom or wide-angle distortion.</p>
+      <p><b>Please don't use:</b> filters, heavy editing, blurry or very dark photos, photos where the person is partly hidden, different poses between photos, or photos from only one or two angles.</p>
+      <p><b>8. Tell us your preferred height</b> (for example 6, 8 or 10 inches). You can do this in the order form.</p>
+    </details>
+    <details><summary>Photos of an object</summary>
+      <p><b>1. Place your object</b> on a stable surface with the area around it clear and simple.</p>
+      <p><b>2. Good lighting.</b> Bright, even lighting. Avoid dark areas, strong shadows and reflections.</p>
+      <p><b>3. All sides.</b> Walk around the object and photograph the front, front-right, right side, back-right, back, back-left, left side, front-left, top, and bottom if possible. Please send at least 20 to 40 clear photos. For larger or more complicated objects, more is better.</p>
+      <p><b>4. Capture the details.</b> Take extra close-ups of logos, buttons, handles, writing, patterns and any small or unique details.</p>
+      <p><b>5. Keep photos clear.</b> Keep the whole object in focus, hold the camera steady, make sure nothing covers the object, and avoid blurry or heavily zoomed-in photos.</p>
+    </details>
+    <div class="cta-band"><h2>Photos ready?</h2><p>Add them to your order in a minute.</p><a class="btn" href="#/order">Build my model</a></div>
+  </div>
+</main>
+
+<!-- ============ ORDER ============ -->
+<main class="view" id="v-order">
+  <div class="wrap">
+    <span class="tag">Order</span>
+    <h2>Build your model</h2>
+    <p class="sub">Choose what you want made, watch the preview update, then add it to your cart.</p>
+    <div class="order-grid">
+      <div class="sticky">
+        <div class="vcard">
+          <div class="viewer" id="orderViewer" role="img" aria-label="Live 3D preview of your choice"><div class="vhint">Drag to rotate</div></div>
+          <div class="vcap" style="padding-top:12px">Illustrative preview of your selection. Your final model is built from your photos.</div>
+        </div>
+      </div>
+      <div class="card">
+        <form id="builder" novalidate>
+          <label>What are we making?<select id="catSel"></select></label>
+          <label id="subWrap" hidden><span id="subLabel">Type</span><select id="subSel"></select></label>
+          <label><span id="optLabel">Option</span><select id="optSel"></select></label>
+          <div id="colourWrap">
+            <label>Colour<select id="colourSel"><option>Multicolour</option><option>Single colour</option></select></label>
+            <div class="swrow" id="orderSw" style="margin-top:10px" hidden></div>
+          </div>
+          <label>Preferred height in inches (optional)<input id="height" type="number" min="1" max="30" step="0.5" placeholder="e.g. 6, 8 or 10"></label>
+          <label>Photos (select all at once)
+            <input id="photoInput" type="file" accept="image/*" multiple>
+            <small id="photoInfo">20 to 60 clear photos from all angles works best. See the <a href="#/guide">photo guide</a>.</small>
+          </label>
+          <div class="thumbs" id="thumbs"></div>
+          <label>Instructions<textarea id="notes" placeholder="Pose, colours, details, anything we should know..."></textarea></label>
+          <div class="est"><div><div class="muted" style="font-size:.85rem">Estimated starting price</div><small class="muted">Plus shipping. Final quote after we review your photos.</small></div><strong id="estPrice">-</strong></div>
+          <div class="prog" id="prog"><i></i></div>
+          <button type="submit" id="addBtn">Add to cart</button>
+          <div class="msg" id="addMsg"></div>
+        </form>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- ============ CART ============ -->
+<main class="view" id="v-cart">
+  <div class="wrap">
+    <span class="tag">Cart</span>
+    <h2>Your cart</h2>
+    <p class="sub">Review your models, then place your order. No payment is taken here.</p>
+    <div id="cartEmpty" class="card" style="text-align:center;padding:40px 20px">
+      <h3>Your cart is empty</h3><p style="margin:8px 0 18px">Build a model and add it here.</p><a class="btn" href="#/order">Build a model</a>
+    </div>
+    <div id="cartFull" class="cart-grid" hidden>
+      <div class="card">
+        <div id="cartList"></div>
+        <div class="total"><span>Starting total</span><strong id="cartTotal" style="color:var(--accent)"></strong></div>
+        <p class="muted" style="font-size:.85rem;margin:6px 0 0">Shipping is calculated separately. Your final quote is confirmed after we review your photos.</p>
+        <a href="#/order" style="display:inline-block;margin-top:14px">+ Add another model</a>
+      </div>
+      <div class="card">
+        <h3 style="margin-bottom:14px">Delivery &amp; contact</h3>
+        <form id="checkout" novalidate>
+          <div class="row"><label>Full name<input id="co_name" required autocomplete="name"></label><label>Phone<input id="co_phone" type="tel" autocomplete="tel"></label></div>
+          <label>Delivery method<select id="co_ship"><option>Standard shipping (calculated separately)</option><option>Express shipping (additional cost)</option><option>Local pickup (where offered)</option></select></label>
+          <div id="addrFields" style="display:grid;gap:15px">
+            <label>Street address<input id="co_addr" autocomplete="address-line1"></label>
+            <div class="row3"><label>Suburb / town<input id="co_suburb" autocomplete="address-level2"></label><label>State<input id="co_state" autocomplete="address-level1"></label><label>Postcode<input id="co_post" autocomplete="postal-code"></label></div>
+            <label>Country<input id="co_country" value="Australia" autocomplete="country-name"></label>
+          </div>
+          <label>Order notes (optional)<textarea id="co_notes" style="min-height:70px"></textarea></label>
+          <label style="display:flex;gap:10px;align-items:center;color:var(--text)"><input id="co_save" type="checkbox" checked style="width:auto"> Save these details to my profile</label>
+          <div class="prog" id="coProg"><i></i></div>
+          <button type="submit" id="placeBtn">Place order</button>
+          <div class="msg" id="coMsg"></div>
+          <small class="muted">You will be asked to log in or create a free account so you can track your order.</small>
+        </form>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- ============ LOGIN ============ -->
+<main class="view" id="v-login">
+  <div class="wrap">
+    <div class="auth card">
+      <h2 id="authTitle" style="margin-bottom:16px">Log in</h2>
+      <div class="tabs" id="authTabs"><button type="button" class="chip on" data-mode="in">Log in</button><button type="button" class="chip" data-mode="up">Create account</button></div>
+      <form id="authForm" novalidate>
+        <label id="emailWrap">Email<input id="authEmail" type="email" autocomplete="email"></label>
+        <label id="pwWrap">Password<input id="authPw" type="password" autocomplete="current-password"></label>
+        <label id="pw2Wrap" hidden>Confirm password<input id="authPw2" type="password" autocomplete="new-password"></label>
+        <button type="submit" id="authSubmit">Log in</button>
+        <button type="button" class="ghost" id="forgotBtn" style="border:0;color:var(--muted)">Forgot your password?</button>
+        <div class="msg" id="authMsg"></div>
+      </form>
+    </div>
+  </div>
+</main>
+
+<!-- ============ PROFILE ============ -->
+<main class="view" id="v-profile">
+  <div class="wrap">
+    <div class="pf-grid">
+      <div class="card">
+        <div style="display:flex;gap:14px;align-items:center;margin-bottom:18px">
+          <div class="avatar" id="pfAvatar">?</div>
+          <div><div id="pfEmail" style="font-weight:700;word-break:break-all"></div><div class="muted" style="font-size:.85rem" id="pfSince"></div></div>
+        </div>
+        <form id="pfForm" novalidate>
+          <label>Full name<input id="pf_name" autocomplete="name"></label>
+          <label>Phone<input id="pf_phone" type="tel" autocomplete="tel"></label>
+          <label>Street address<input id="pf_addr" autocomplete="address-line1"></label>
+          <div class="row"><label>Suburb / town<input id="pf_suburb"></label><label>State<input id="pf_state"></label></div>
+          <div class="row"><label>Postcode<input id="pf_post"></label><label>Country<input id="pf_country" value="Australia"></label></div>
+          <button type="submit">Save details</button>
+          <div class="msg" id="pfMsg"></div>
+        </form>
+        <button class="ghost" id="logoutBtn" style="margin-top:14px;width:100%">Log out</button>
+      </div>
+      <div>
+        <span class="tag">My account</span>
+        <h2>My orders</h2>
+        <p class="sub">Track the status of every order.</p>
+        <div id="pfOrders"><div class="muted">Loading...</div></div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- ============ DONE ============ -->
+<main class="view" id="v-done">
+  <div class="wrap"><div class="done card">
+    <div class="check">&#10003;</div>
+    <h2>Order received!</h2>
+    <p class="muted" style="margin:10px 0">Thanks! Your order reference is <b id="doneRef" style="color:var(--accent)"></b>.<br>We will review your photos and send your final quote.</p>
+    <div class="cta" style="justify-content:center;margin-top:20px"><a class="btn" href="#/profile">View my orders</a><a class="btn ghost" href="#/home">Back to home</a></div>
+  </div></div>
+</main>
+
+<footer>
+  <div><b style="color:var(--text)">Clone Craft 3D</b> &middot; Turn Your Memories &amp; Ideas Into 3D.</div>
+  <div style="margin-top:4px">Questions? <a href="mailto:clonecraft010@gmail.com">clonecraft010@gmail.com</a></div>
+  <div style="margin-top:6px">&copy; <span id="yr"></span> Clone Craft 3D</div>
+</footer>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.150.1/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+"use strict";
+/* ===================== SETTINGS ===================== */
+const SETUP_MODE = false;   // set to true while setting up Supabase to see technical warnings in a banner
+const SUPABASE_URL = "https://fhkxidoagrvopmhuxifq.supabase.co";
+const SUPABASE_KEY = "sb_publishable_fYzajF8NBZuSUwGeOLOJJg_EWQtSz_b";
+/* ==================================================== */
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+$("yr").textContent = new Date().getFullYear();
+
+let sb = null;
+try { if (window.supabase) sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY); } catch (e) { console.warn("Supabase unavailable", e); }
+let user = null, profile = null, authReady = false, afterLogin = "profile", backendOK = null;
+let cart = [], memFiles = new Map();
+
+let toastT;
+function toast(t){ const el = $("toast"); el.textContent = t; el.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("show"), 3200); }
+function msg(el, text, ok){ el.textContent = text; el.className = "msg " + (ok ? "ok" : "err"); }
+function clearMsg(el){ el.className = "msg"; el.textContent = ""; }
+
+/* ===================== 3D VIEWER ===================== */
+const FIL = [
+  {n:"White", hex:0xe4e6e2}, {n:"Grey", hex:0x8c948f}, {n:"Black", hex:0x2c302e},
+  {n:"Green", hex:0x2f7d5b}, {n:"Terracotta", hex:0xb5654a}
+];
+const SKIN = [0xe0b394,0xc68e6b,0x8d5a3b,0xf1c9a8], SHIRT = [0x3d6b8e,0x8a4f5d,0x4f7a5c,0x8c7a3f,0x5b5b8c,0x7a4a2e],
+      PANTS = [0x2b3445,0x3b3b3b,0x4a4036], HAIR = [0x2a1c14,0x5a3a22,0x1b1b1b,0x9b7a3a];
+
+function bx(w,h,d,mat,x,y,z){ const o = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), mat); o.position.set(x,y,z); return o; }
+function cy(rt,rb,h,mat,x,y,z,rotX){ const o = new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,28), mat); o.position.set(x,y,z); if (rotX) o.rotation.x = Math.PI/2; return o; }
+function sp(r,mat,x,y,z,sy){ const o = new THREE.Mesh(new THREE.SphereGeometry(r,24,18), mat); o.position.set(x,y,z); if (sy) o.scale.y = sy; return o; }
+function cp(r,len,mat,x,y,z){ const o = new THREE.Mesh(new THREE.CapsuleGeometry(r,len,6,16), mat); o.position.set(x,y,z); return o; }
+
+function mkPerson(m,i){
+  const g = new THREE.Group(), skin = SKIN[i%SKIN.length], shirt = SHIRT[i%SHIRT.length], pants = PANTS[i%PANTS.length], hair = HAIR[i%HAIR.length];
+  g.add(cy(.17,.15,1.0,m(pants),-.21,.65,0), cy(.17,.15,1.0,m(pants),.21,.65,0));
+  g.add(bx(.32,.16,.5,m(0x1d1d1d),-.21,.08,.08), bx(.32,.16,.5,m(0x1d1d1d),.21,.08,.08));
+  g.add(cp(.42,.55,m(shirt),0,1.9,0));
+  const a1 = cp(.12,.7,m(shirt),-.62,1.9,0), a2 = cp(.12,.7,m(shirt),.62,1.9,0); a1.rotation.z = .1; a2.rotation.z = -.1; g.add(a1,a2);
+  g.add(sp(.13,m(skin),-.66,1.38,0), sp(.13,m(skin),.66,1.38,0));
+  g.add(sp(.34,m(skin),0,2.98,0), sp(.36,m(hair),0,3.1,-.02,.72));
+  g.add(sp(.045,m(0x111111),-.12,3.0,.31), sp(.045,m(0x111111),.12,3.0,.31));
+  return g;
+}
+function wheel(m,x,z,r){ const g = new THREE.Group(); g.add(cy(r,r,.3,m(0x161616),x,r,z,true), cy(r*.52,r*.52,.32,m(0xaab0ad),x,r,z,true)); return g; }
+function mkCar(m){
+  const g = new THREE.Group(), body = m(0x3b5b8c);
+  g.add(bx(3.4,.6,1.6,body,0,.65,0), bx(1.8,.5,1.4,m(0x1c2733),-.15,1.2,0), bx(1.5,.1,1.3,body,-.15,1.5,0));
+  [-1.05,1.05].forEach(x => [-.82,.82].forEach(z => g.add(wheel(m,x,z,.38))));
+  [-.5,.5].forEach(z => { g.add(bx(.08,.15,.35,m(0xe8d9a0),1.7,.78,z), bx(.08,.15,.35,m(0xa02828),-1.7,.78,z)); });
+  g.add(bx(.1,.2,1.5,m(0x2b2b2b),1.72,.42,0));
+  return g;
+}
+function mkTruck(m){
+  const g = new THREE.Group(), body = m(0xa8573c);
+  g.add(bx(4.6,.35,1.6,m(0x222222),0,.6,0));
+  g.add(bx(1.4,1.2,1.6,body,1.4,1.35,0), bx(.7,.65,1.6,body,2.45,1.05,0), bx(.06,.6,1.3,m(0x1c2733),2.12,1.5,0));
+  g.add(bx(2.6,.12,1.6,m(0x3a3a3a),-1.0,.85,0), bx(2.6,.55,.1,body,-1.0,1.18,.75), bx(2.6,.55,.1,body,-1.0,1.18,-.75), bx(.1,.55,1.6,body,-2.3,1.18,0), bx(.1,.55,1.6,body,.3,1.18,0));
+  [-1.7,-.8,1.7].forEach(x => [-.85,.85].forEach(z => g.add(wheel(m,x,z,.42))));
+  [-.5,.5].forEach(z => g.add(bx(.08,.15,.3,m(0xe8d9a0),2.82,1.0,z)));
+  return g;
+}
+function mkSofa(m){
+  const g = new THREE.Group(), fab = m(0x6b5a4a), cush = m(0x806c58);
+  g.add(bx(2.6,.45,1.1,fab,0,.55,0), bx(2.6,.9,.28,fab,0,1.1,-.42), bx(.3,.75,1.1,fab,-1.3,.95,0), bx(.3,.75,1.1,fab,1.3,.95,0));
+  g.add(bx(1.0,.22,.85,cush,-.5,.88,.08), bx(1.0,.22,.85,cush,.55,.88,.08), bx(.9,.5,.16,cush,-.5,1.2,-.22), bx(.9,.5,.16,cush,.55,1.2,-.22));
+  [-1.15,1.15].forEach(x => [-.4,.4].forEach(z => g.add(cy(.07,.05,.3,m(0x2b2220),x,.15,z))));
+  return g;
+}
+function mkKitchen(m){
+  const g = new THREE.Group(), cab = m(0x7d5f46), top = m(0xcfcfc8);
+  g.add(bx(3.8,1.0,1.0,cab,0,.5,0), bx(3.9,.1,1.1,top,0,1.05,0), bx(3.9,1.0,.08,m(0xb9bdb6),0,1.65,-.5));
+  g.add(bx(1.0,.04,.6,m(0x3a3f3c),-1.1,1.11,0), bx(.08,.4,.08,m(0xaab0ad),-1.1,1.3,-.25));
+  g.add(bx(1.0,.03,.8,m(0x181a19),.6,1.11,0));
+  [[.4,-.2],[.8,-.2],[.4,.2],[.8,.2]].forEach(p => g.add(cy(.12,.12,.04,m(0x555a57),p[0],1.14,p[1])));
+  g.add(bx(1.2,.8,.5,cab,-1.3,2.5,-.25), bx(1.2,.8,.5,cab,.0,2.5,-.25), bx(1.2,.8,.5,cab,1.3,2.5,-.25));
+  g.add(bx(1.0,2.1,1.0,m(0xdcdedb),2.7,1.05,0), bx(.06,.7,.06,m(0x8a908c),2.2,1.3,.52));
+  return g;
+}
+function mkOther(m){
+  const pts = [[.01,0],[.7,0],[.9,.4],[.8,1.0],[.45,1.6],[.5,1.9],[.35,2.0],[.3,1.95]].map(p => new THREE.Vector2(p[0],p[1]));
+  const o = new THREE.Mesh(new THREE.LatheGeometry(pts,40), m(0x5a7a6a)); const g = new THREE.Group(); g.add(o); return g;
+}
+function buildModel(spec){
+  const single = !spec.multi, cache = {};
+  const sm = single ? new THREE.MeshStandardMaterial({color:spec.filament, roughness:.5, metalness:.04}) : null;
+  const m = hex => single ? sm : (cache[hex] || (cache[hex] = new THREE.MeshStandardMaterial({color:hex, roughness:.62, metalness:.05})));
+  const g = new THREE.Group();
+  if (spec.kind === "person"){
+    const n = Math.max(1, spec.count|0), cols = n <= 3 ? n : 3, rows = Math.ceil(n/cols);
+    for (let i = 0; i < n; i++){
+      const p = mkPerson(m,i), r = Math.floor(i/cols), c = i % cols, inRow = (r === rows-1) ? (n - r*cols) : cols;
+      p.scale.setScalar([1,.95,1.04,.92,1.02,.97][i%6]);
+      p.position.set((c - (inRow-1)/2) * 1.6, 0, (r - (rows-1)/2) * 1.5);
+      g.add(p);
+    }
+  } else g.add({car:mkCar, truck:mkTruck, sofa:mkSofa, kitchen:mkKitchen, other:mkOther}[spec.kind](m));
+  return {group:g, mats:single ? [sm] : Object.values(cache)};
+}
+
+class Viewer{
+  constructor(host){
+    this.host = host; this.ok = false; this.vis = false; this.drag = false; this.last = 0; this.grow = 1; this.spec = null; this.json = "";
+    if (!window.THREE){ host.insertAdjacentHTML("beforeend", '<div class="v-fallback">3D preview could not load. Check your internet connection and refresh.</div>'); return; }
+    try { this.r = new THREE.WebGLRenderer({antialias:true, alpha:true}); }
+    catch (e) { host.insertAdjacentHTML("beforeend", '<div class="v-fallback">3D preview is not supported on this device.</div>'); return; }
+    if (THREE.ColorManagement) THREE.ColorManagement.legacyMode = false;
+    this.r.outputEncoding = THREE.sRGBEncoding;
+    this.r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    host.insertBefore(this.r.domElement, host.firstChild);
+    this.scene = new THREE.Scene();
+    this.cam = new THREE.PerspectiveCamera(34, 1, .1, 100); this.cam.position.set(0, 2.9, 9.2); this.cam.lookAt(0, 1.5, 0);
+    this.scene.add(new THREE.HemisphereLight(0xdcefe4, 0x0a0e0c, 1.0));
+    const key = new THREE.DirectionalLight(0xffffff, 1.15); key.position.set(4, 7, 5); this.scene.add(key);
+    const rim = new THREE.PointLight(0x3a9b72, .9, 30); rim.position.set(-5, 3, -4); this.scene.add(rim);
+    this.pivot = new THREE.Group(); this.scene.add(this.pivot);
+    const plinth = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.6, .35, 64), new THREE.MeshStandardMaterial({color:0x16221c, roughness:.5, metalness:.25}));
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(3.42, .035, 8, 96), new THREE.MeshBasicMaterial({color:0x2f7d5b}));
+    ring.rotation.x = Math.PI/2; ring.position.y = .17; this.pivot.add(plinth, ring);
+    this.stage = new THREE.Group(); this.pivot.add(this.stage);
+    this.pivot.rotation.y = -.5;
+    this.auto = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const c = this.r.domElement;
+    c.addEventListener("pointerdown", e => { this.drag = true; this.lx = e.clientX; this.ly = e.clientY; try { c.setPointerCapture(e.pointerId); } catch (x) {} });
+    c.addEventListener("pointermove", e => { if (!this.drag) return; this.pivot.rotation.y += (e.clientX - this.lx) * .012; this.pivot.rotation.x = Math.max(-.2, Math.min(.45, this.pivot.rotation.x + (e.clientY - this.ly) * .004)); this.lx = e.clientX; this.ly = e.clientY; });
+    const up = () => { this.drag = false; this.last = performance.now(); };
+    c.addEventListener("pointerup", up); c.addEventListener("pointercancel", up);
+    if ("IntersectionObserver" in window) new IntersectionObserver(es => { this.vis = es[0].isIntersecting; }).observe(host); else this.vis = true;
+    this.ok = true; this.loop = this.loop.bind(this); requestAnimationFrame(this.loop);
+  }
+  setModel(spec){
+    const j = JSON.stringify(spec); if (!this.ok || j === this.json) return; this.json = j; this.spec = spec;
+    this.stage.children.slice().forEach(o => { this.stage.remove(o); o.traverse(n => { if (n.geometry) n.geometry.dispose(); }); });
+    if (this.mats) this.mats.forEach(x => x.dispose());
+    const b = buildModel(spec); this.mats = b.mats;
+    const box = new THREE.Box3().setFromObject(b.group), size = new THREE.Vector3(), ctr = new THREE.Vector3();
+    box.getSize(size); box.getCenter(ctr);
+    b.group.position.set(-ctr.x, .17 - box.min.y, -ctr.z);
+    this.base = Math.min(5.6 / Math.max(size.x, size.z, .1), 3.7 / Math.max(size.y, .1), 1.6);
+    this.stage.add(b.group); this.grow = .82;
+  }
+  loop(){
+    requestAnimationFrame(this.loop);
+    if (!this.vis || document.hidden) return;
+    const w = this.host.clientWidth, h = this.host.clientHeight;
+    if (!w || !h) return;
+    if (w !== this.w || h !== this.h){ this.w = w; this.h = h; this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); }
+    if (this.auto && !this.drag && performance.now() - this.last > 1500) this.pivot.rotation.y += .006;
+    this.grow += (1 - this.grow) * .14;
+    this.stage.scale.setScalar((this.base || 1) * this.grow);
+    this.r.render(this.scene, this.cam);
+  }
+}
+
+/* ---------- home showcase ---------- */
+const SHOW = [
+  {t:"Person", s:{kind:"person",count:1}}, {t:"Group of 3", s:{kind:"person",count:3}},
+  {t:"Car", s:{kind:"car"}}, {t:"Truck", s:{kind:"truck"}}, {t:"Furniture", s:{kind:"sofa"}}, {t:"Kitchen", s:{kind:"kitchen"}}
+];
+function mkSwatches(host, get, set){
+  host.innerHTML = "";
+  FIL.forEach(f => {
+    const b = document.createElement("button"); b.type = "button"; b.className = "sw" + (get() === f.hex ? " on" : "");
+    b.style.background = "#" + f.hex.toString(16).padStart(6,"0"); b.title = f.n; b.setAttribute("aria-label", f.n + " filament");
+    b.onclick = () => { set(f.hex); [...host.children].forEach(c => c.classList.remove("on")); b.classList.add("on"); };
+    host.appendChild(b);
+  });
+}
+const heroV = new Viewer($("heroViewer"));
+const hero = {i:0, multi:true, fil:FIL[0].hex};
+function heroUpdate(){
+  heroV.setModel(Object.assign({}, SHOW[hero.i].s, {multi:hero.multi, filament:hero.fil}));
+  [...$("heroTabs").children].forEach((c,i) => c.classList.toggle("on", i === hero.i));
+  $("heroMulti").classList.toggle("on", hero.multi); $("heroSingle").classList.toggle("on", !hero.multi);
+  $("heroSw").hidden = hero.multi;
+}
+SHOW.forEach((s,i) => { const b = document.createElement("button"); b.className = "chip"; b.textContent = s.t; b.onclick = () => { hero.i = i; heroUpdate(); }; $("heroTabs").appendChild(b); });
+$("heroMulti").onclick = () => { hero.multi = true; heroUpdate(); };
+$("heroSingle").onclick = () => { hero.multi = false; heroUpdate(); };
+mkSwatches($("heroSw"), () => hero.fil, h => { hero.fil = h; heroUpdate(); });
+heroUpdate();
+
+/* ===================== PRICING & BUILDER ===================== */
+const CATS = {
+  person:{name:"Person / group model", label:"Number of people", colour:true, sub:null, opts:["1 person","2 people","3 people","4 people","5 people","6 people"]},
+  object:{name:"Object / custom model", label:"Object size", colour:true, sub:{label:"Object type", opts:["Car","Truck","Furniture","Kitchen","Other object"]}, opts:["Small object","Medium object","Large / detailed object"]},
+  photo:{name:"Photo to 3D model", label:"Detail level", colour:false, sub:{label:"What is in your photos?", opts:["Person or group","Car","Truck","Furniture","Kitchen","Other object"]}, opts:["Basic model","Detailed model","Highly detailed / complex model"]}
+};
+const KIND = {"Person or group":"person","Car":"car","Truck":"truck","Furniture":"sofa","Kitchen":"kitchen","Other object":"other"};
+function priceFor(cat, idx, multi){
+  if (cat === "person"){ const b = multi ? [60,70,80] : [40,50,60], n = idx + 1, v = n <= 3 ? b[n-1] : b[2] + 10 * (n-3); return {n:v, label:"$" + v}; }
+  if (cat === "object"){ const b = multi ? [60,70,80] : [40,50,70]; return {n:b[idx], label:"From $" + b[idx]}; }
+  return [{n:40,label:"From $40"},{n:50,label:"From $50 to $70"},{n:null,label:"Custom quote"}][idx];
+}
+const bs = {fil:FIL[0].hex};
+const orderV = new Viewer($("orderViewer"));
+$("catSel").innerHTML = Object.keys(CATS).map(k => `<option value="${k}">${esc(CATS[k].name)}</option>`).join("");
+let lastCat = "";
+function builderState(){
+  const cat = $("catSel").value, c = CATS[cat], idx = Math.max(0, $("optSel").selectedIndex), multi = !c.colour || $("colourSel").value === "Multicolour";
+  return {cat, c, idx, multi, sub:$("subSel").value, option:$("optSel").value, colour:c.colour ? $("colourSel").value : null};
+}
+function refreshBuilder(){
+  const cat = $("catSel").value, c = CATS[cat];
+  if (cat !== lastCat){
+    lastCat = cat;
+    $("optLabel").textContent = c.label;
+    $("optSel").innerHTML = c.opts.map(o => `<option>${esc(o)}</option>`).join("");
+    $("subWrap").hidden = !c.sub;
+    if (c.sub){ $("subLabel").textContent = c.sub.label; $("subSel").innerHTML = c.sub.opts.map(o => `<option>${esc(o)}</option>`).join(""); }
+    $("colourWrap").hidden = !c.colour;
+  }
+  const s = builderState();
+  $("orderSw").hidden = !(c.colour && $("colourSel").value === "Single colour");
+  $("estPrice").textContent = priceFor(cat, s.idx, s.multi).label;
+  let kind = "person", count = 1;
+  if (cat === "person") count = s.idx + 1; else kind = KIND[s.sub] || "other";
+  orderV.setModel({kind, count, multi:s.multi, filament:bs.fil});
+}
+["catSel","subSel","optSel","colourSel"].forEach(id => $(id).addEventListener("change", refreshBuilder));
+mkSwatches($("orderSw"), () => bs.fil, h => { bs.fil = h; refreshBuilder(); });
+refreshBuilder();
+document.querySelectorAll("[data-pick]").forEach(a => a.addEventListener("click", () => { $("catSel").value = a.dataset.pick; refreshBuilder(); }));
+
+let thumbURLs = [];
+$("photoInput").addEventListener("change", e => {
+  const files = [...e.target.files], n = files.length;
+  thumbURLs.forEach(u => URL.revokeObjectURL(u)); thumbURLs = [];
+  $("thumbs").innerHTML = "";
+  files.slice(0,10).forEach(f => { const u = URL.createObjectURL(f); thumbURLs.push(u); const im = document.createElement("img"); im.src = u; im.alt = ""; $("thumbs").appendChild(im); });
+  $("photoInfo").textContent = n ? n + " photo" + (n === 1 ? "" : "s") + " selected." + (n < 20 ? " We recommend at least 20 for a good model." : "") : "20 to 60 clear photos from all angles works best.";
+});
+
+/* shrink phone photos so uploads are quick and storage lasts */
+async function shrink(file){
+  const fallbackExt = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
+  try {
+    const bmp = await createImageBitmap(file), max = 2560, s = Math.min(1, max / Math.max(bmp.width, bmp.height));
+    if (s === 1 && file.size < 1500000) return {blob:file, ext:fallbackExt};
+    const c = document.createElement("canvas"); c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
+    c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+    const blob = await new Promise(r => c.toBlob(r, "image/jpeg", .88));
+    if (blob && blob.size < file.size) return {blob, ext:"jpg"};
+  } catch (e) {}
+  return {blob:file, ext:fallbackExt};
+}
+async function uploadAll(files, onProg){
+  const base = user.id + "/" + Date.now(), paths = new Array(files.length); let next = 0, done = 0;
+  async function worker(){
+    while (next < files.length){
+      const i = next++, {blob, ext} = await shrink(files[i]), p = base + "/" + String(i+1).padStart(3,"0") + "." + ext;
+      const {error} = await sb.storage.from("order-photos").upload(p, blob, {contentType:blob.type || "image/jpeg"});
+      if (error) throw error;
+      paths[i] = p; onProg(++done, files.length);
+    }
+  }
+  await Promise.all([worker(), worker(), worker()]);
+  return paths;
+}
+function setProg(barId, done, total){ const p = $(barId); p.style.display = "block"; p.firstElementChild.style.width = Math.round(done / total * 100) + "%"; }
+
+/* ===================== CART ===================== */
+function saveCart(){ try { localStorage.setItem("cc3d_cart", JSON.stringify(cart)); } catch (e) {} updateBadge(); }
+function loadCart(){
+  try { cart = JSON.parse(localStorage.getItem("cc3d_cart") || "[]"); } catch (e) { cart = []; }
+  cart.forEach(it => { it.lost = !!(it.pending && !memFiles.has(it.id)); });
+  updateBadge();
+}
+function updateBadge(){ const b = $("cartBadge"); b.textContent = cart.length; b.hidden = !cart.length; }
+function totals(){
+  let sum = 0, custom = false; cart.forEach(i => { if (i.price == null) custom = true; else sum += i.price; });
+  return {sum, custom, label: custom ? (sum ? "$" + sum + " + custom quote" : "Custom quote") : "$" + sum};
+}
+
+$("builder").addEventListener("submit", async e => {
+  e.preventDefault(); clearMsg($("addMsg"));
+  const files = [...$("photoInput").files];
+  if (!files.length) return msg($("addMsg"), "Please add at least one photo of what you want made.", false);
+  if (files.length > 100) return msg($("addMsg"), "Please add 100 photos or fewer.", false);
+  if (files.length < 20 && !confirm("You added only " + files.length + " photo(s). We recommend 20 or more for a good model. Add to cart anyway?")) return;
+  const s = builderState(), pr = priceFor(s.cat, s.idx, s.multi), btn = $("addBtn");
+  const it = {
+    id:"i" + Date.now() + Math.random().toString(36).slice(2,6), cat:s.cat,
+    summary:s.c.name + ": " + s.option + (s.c.sub ? " (" + s.sub + ")" : "") + (s.colour ? " - " + s.colour : ""),
+    option:s.option, subject:s.c.sub ? s.sub : "Person", colour:s.colour, filament:s.colour === "Single colour" ? "#" + bs.fil.toString(16).padStart(6,"0") : null,
+    height:$("height").value || "", notes:$("notes").value.trim(), price:pr.n, label:pr.label, photos:[], photoCount:files.length, pending:true, uid:null
+  };
+  btn.disabled = true;
+  try {
+    if (user && sb && backendOK !== false){
+      btn.textContent = "Uploading photos...";
+      it.photos = await uploadAll(files, (d, t) => setProg("prog", d, t)); it.pending = false; it.uid = user.id;
+    } else memFiles.set(it.id, files);
+    cart.push(it); saveCart();
+    e.target.reset(); $("thumbs").innerHTML = ""; $("photoInfo").textContent = "20 to 60 clear photos from all angles works best."; refreshBuilder();
+    toast("Added to your cart"); location.hash = "#/cart";
+  } catch (err) { msg($("addMsg"), "Could not upload photos: " + (err.message || err), false); }
+  $("prog").style.display = "none"; btn.disabled = false; btn.textContent = "Add to cart";
+});
+
+function renderCart(){
+  $("cartEmpty").hidden = cart.length > 0; $("cartFull").hidden = !cart.length;
+  if (!cart.length) return;
+  $("cartList").innerHTML = cart.map((it,i) => `
+    <div class="citem"><div><strong>${esc(it.summary)}</strong>
+      <div class="muted" style="font-size:.85rem">${it.height ? esc(it.height) + " in tall &middot; " : ""}${it.photoCount} photo${it.photoCount === 1 ? "" : "s"}${it.notes ? " &middot; " + esc(it.notes.slice(0,70)) : ""}</div>
+      ${it.lost ? '<div class="lost">Photos need to be added again. Please remove this item and re-add it.</div>' : ""}</div>
+      <div class="cprice">${esc(it.label)}</div><button class="ghost sm" data-rm="${i}">Remove</button></div>`).join("");
+  $("cartTotal").textContent = totals().label;
+  const src = profile || {};
+  [["co_name", src.full_name], ["co_phone", src.phone], ["co_addr", src.address_line], ["co_suburb", src.suburb], ["co_state", src.state], ["co_post", src.postcode]].forEach(([id, v]) => { if (v && !$(id).value) $(id).value = v; });
+  toggleAddr();
+}
+function toggleAddr(){ const pick = $("co_ship").value.startsWith("Local pickup"); $("addrFields").hidden = pick; }
+$("co_ship").addEventListener("change", toggleAddr);
+$("cartList").addEventListener("click", async e => {
+  const b = e.target.closest("[data-rm]"); if (!b) return;
+  const it = cart.splice(+b.dataset.rm, 1)[0]; memFiles.delete(it.id); saveCart(); renderCart();
+  if (it.photos.length && sb && user && it.uid === user.id) { try { await sb.storage.from("order-photos").remove(it.photos); } catch (x) {} }
+});
+
+$("checkout").addEventListener("submit", async e => {
+  e.preventDefault(); const out = $("coMsg"); clearMsg(out);
+  if (!cart.length) return;
+  if (cart.some(i => i.lost)) return msg(out, "Some items need their photos added again. Remove them and re-add.", false);
+  const name = $("co_name").value.trim(), pick = $("co_ship").value.startsWith("Local pickup");
+  if (!name) return msg(out, "Please enter your full name.", false);
+  if (!pick && (!$("co_addr").value.trim() || !$("co_suburb").value.trim() || !$("co_post").value.trim())) return msg(out, "Please enter your delivery address.", false);
+  if (!sb || backendOK === false) return msg(out, "Orders can't be placed right now because the online service isn't connected yet. Please try again soon or email clonecraft010@gmail.com.", false);
+  if (!user){ afterLogin = "cart"; toast("Please log in or create an account to place your order"); location.hash = "#/login"; return; }
+  const btn = $("placeBtn"); btn.disabled = true;
+  try {
+    for (const it of cart){
+      if (it.pending){
+        btn.textContent = "Uploading photos...";
+        it.photos = await uploadAll(memFiles.get(it.id), (d, t) => setProg("coProg", d, t)); it.pending = false; it.uid = user.id; memFiles.delete(it.id); saveCart();
+      }
+    }
+    btn.textContent = "Placing order...";
+    const t = totals(), all = cart.flatMap(i => i.photos);
+    const address = pick ? "Local pickup" : [$("co_addr").value.trim(), $("co_suburb").value.trim(), $("co_state").value.trim(), $("co_post").value.trim(), $("co_country").value.trim()].filter(Boolean).join(", ");
+    const items = cart.map(i => ({summary:i.summary, option:i.option, subject:i.subject, colour:i.colour, filament:i.filament, height:i.height, notes:i.notes, est:i.label, photos:i.photos}));
+    const {data, error} = await sb.from("orders").insert({
+      user_id:user.id, customer_name:name, customer_phone:$("co_phone").value.trim(),
+      item_type:cart.map(i => i.summary).join(" | ").slice(0, 600), notes:$("co_notes").value.trim(),
+      photo_path:all[0] || null, photo_paths:all, est_price:t.label, items, shipping_method:$("co_ship").value, address
+    }).select("id").single();
+    if (error) throw error;
+    if ($("co_save").checked) await saveProfile({full_name:name, phone:$("co_phone").value.trim(), address_line:$("co_addr").value.trim(), suburb:$("co_suburb").value.trim(), state:$("co_state").value.trim(), postcode:$("co_post").value.trim(), country:$("co_country").value.trim()}, true);
+    cart = []; saveCart(); $("doneRef").textContent = "#" + String(data.id).slice(0,8).toUpperCase();
+    location.hash = "#/done";
+  } catch (err) { msg(out, "Something went wrong: " + (err.message || err), false); }
+  $("coProg").style.display = "none"; btn.disabled = false; btn.textContent = "Place order";
+});
+
+/* ===================== AUTH ===================== */
+let mode = "in";
+function nice(err){
+  const m = (err && err.message) || String(err);
+  if (/invalid login/i.test(m)) return "Email or password is incorrect. If you just signed up, confirm your email first.";
+  if (/not confirmed/i.test(m)) return "Please confirm your email first. Check your inbox (and spam) for the confirmation link.";
+  if (/rate limit|too many/i.test(m)) return "Too many attempts. Please wait a few minutes and try again.";
+  if (/failed to fetch|network/i.test(m)) return "Can't reach the online service right now. Please check your connection and try again.";
+  return m;
+}
+function setMode(m){
+  mode = m;
+  const t = {in:"Log in", up:"Create your account", reset:"Reset your password", newpw:"Choose a new password"};
+  $("authTitle").textContent = t[m]; $("authSubmit").textContent = {in:"Log in", up:"Create account", reset:"Send reset link", newpw:"Save new password"}[m];
+  $("authTabs").hidden = (m === "reset" || m === "newpw");
+  [...$("authTabs").children].forEach(b => b.classList.toggle("on", b.dataset.mode === m));
+  $("emailWrap").hidden = (m === "newpw"); $("pwWrap").hidden = (m === "reset"); $("pw2Wrap").hidden = !(m === "up" || m === "newpw");
+  $("forgotBtn").hidden = (m !== "in");
+  $("authPw").autocomplete = (m === "in") ? "current-password" : "new-password";
+  clearMsg($("authMsg"));
+}
+$("authTabs").addEventListener("click", e => { const b = e.target.closest("[data-mode]"); if (b) setMode(b.dataset.mode); });
+$("forgotBtn").onclick = () => setMode("reset");
+$("authForm").addEventListener("submit", async e => {
+  e.preventDefault(); const out = $("authMsg"); clearMsg(out);
+  if (!sb || backendOK === false) return msg(out, "Accounts aren't available right now. Please try again soon.", false);
+  const email = $("authEmail").value.trim(), pw = $("authPw").value, pw2 = $("authPw2").value, btn = $("authSubmit");
+  if (mode !== "newpw" && !/^\S+@\S+\.\S+$/.test(email)) return msg(out, "Please enter a valid email address.", false);
+  if (mode !== "reset" && pw.length < 6) return msg(out, "Password must be at least 6 characters.", false);
+  if ((mode === "up" || mode === "newpw") && pw !== pw2) return msg(out, "Passwords do not match.", false);
+  btn.disabled = true;
+  try {
+    if (mode === "in"){
+      const {error} = await sb.auth.signInWithPassword({email, password:pw}); if (error) throw error;
+      toast("Welcome back!"); const to = afterLogin || "profile"; afterLogin = "profile"; location.hash = "#/" + to;
+    } else if (mode === "up"){
+      const {data, error} = await sb.auth.signUp({email, password:pw, options:{emailRedirectTo:location.href.split("#")[0]}}); if (error) throw error;
+      if (data.user && data.user.identities && data.user.identities.length === 0) throw new Error("That email is already registered. Try logging in instead.");
+      if (data.session){ toast("Account created!"); const to = afterLogin || "profile"; afterLogin = "profile"; location.hash = "#/" + to; }
+      else msg(out, "Almost done! We sent a confirmation link to " + email + ". Click it, then log in.", true);
+    } else if (mode === "reset"){
+      const {error} = await sb.auth.resetPasswordForEmail(email, {redirectTo:location.href.split("#")[0]}); if (error) throw error;
+      msg(out, "If that email has an account, a reset link is on its way.", true);
+    } else {
+      const {error} = await sb.auth.updateUser({password:pw}); if (error) throw error;
+      toast("Password updated"); setMode("in"); location.hash = "#/profile";
+    }
+  } catch (err) { msg(out, nice(err), false); }
+  btn.disabled = false;
+});
+
+async function onUser(){
+  profile = null; loadCart();
+  if (user && sb){
+    try { const {data} = await sb.from("profiles").select("*").eq("id", user.id).maybeSingle(); profile = data || null; } catch (e) {}
+  }
+  const name = (profile && profile.full_name) || (user && user.email) || "";
+  $("acctLink").textContent = user ? (name.length > 16 ? name.slice(0,15) + "..." : name || "Account") : "Log in";
+  $("acctLink").setAttribute("href", user ? "#/profile" : "#/login");
+  $("adminLink").hidden = !(profile && profile.is_admin);
+  refreshPresence();
+  if (!user && curView() === "profile") location.hash = "#/login";
+  else onEnter[curView()] && onEnter[curView()]();
+}
+if (sb) sb.auth.onAuthStateChange((ev, s) => {
+  setTimeout(() => {
+    const u = s ? s.user : null, changed = (u && u.id) !== (user && user.id); user = u;
+    if (ev === "PASSWORD_RECOVERY"){ setMode("newpw"); location.hash = "#/login"; }
+    if (authReady && changed) onUser();
+  }, 0);
+});
+
+/* ===================== PROFILE ===================== */
+async function saveProfile(v, quiet){
+  if (!sb || !user) return;
+  let r = await sb.from("profiles").update(v).eq("id", user.id).select();
+  if (!r.error && (!r.data || !r.data.length)) r = await sb.from("profiles").insert(Object.assign({id:user.id, email:user.email}, v)).select();
+  if (r.error){ if (!quiet) throw r.error; return; }
+  profile = Object.assign({}, profile, v, {id:user.id});
+  const n = v.full_name || user.email; $("acctLink").textContent = n.length > 16 ? n.slice(0,15) + "..." : n;
+}
+$("pfForm").addEventListener("submit", async e => {
+  e.preventDefault(); const out = $("pfMsg"); clearMsg(out);
+  try {
+    await saveProfile({full_name:$("pf_name").value.trim(), phone:$("pf_phone").value.trim(), address_line:$("pf_addr").value.trim(), suburb:$("pf_suburb").value.trim(), state:$("pf_state").value.trim(), postcode:$("pf_post").value.trim(), country:$("pf_country").value.trim()});
+    msg(out, "Details saved.", true);
+  } catch (err) { msg(out, "Could not save: " + (err.message || err), false); }
+});
+$("logoutBtn").onclick = async () => { if (sb) await sb.auth.signOut(); toast("Logged out"); location.hash = "#/home"; };
+
+async function renderProfile(){
+  if (!user) return;
+  $("pfEmail").textContent = user.email; $("pfAvatar").textContent = ((profile && profile.full_name) || user.email || "?").trim().charAt(0).toUpperCase();
+  $("pfSince").textContent = "Member since " + new Date(user.created_at || Date.now()).toLocaleDateString(undefined, {month:"long", year:"numeric"});
+  const p = profile || {};
+  $("pf_name").value = p.full_name || ""; $("pf_phone").value = p.phone || ""; $("pf_addr").value = p.address_line || "";
+  $("pf_suburb").value = p.suburb || ""; $("pf_state").value = p.state || ""; $("pf_post").value = p.postcode || ""; $("pf_country").value = p.country || "Australia";
+  const box = $("pfOrders"); box.innerHTML = '<div class="muted">Loading...</div>';
+  const {data, error} = await sb.from("orders").select("*").order("created_at", {ascending:false});
+  if (error) { box.innerHTML = '<div class="card muted">We could not load your orders right now.</div>'; return; }
+  if (!data.length) { box.innerHTML = '<div class="card" style="text-align:center"><p>No orders yet.</p><a class="btn" href="#/order" style="margin-top:12px">Build a model</a></div>'; return; }
+  box.innerHTML = data.map(o => {
+    const items = Array.isArray(o.items) && o.items.length ? o.items.map(i => `<li>${esc(i.summary)}${i.height ? " &middot; " + esc(i.height) + " in" : ""} <span style="color:var(--accent)">${esc(i.est || "")}</span></li>`).join("") : `<li>${esc(o.item_type)}</li>`;
+    return `<div class="order-card"><div class="order-top"><div><strong>Order #${esc(String(o.id).slice(0,8).toUpperCase())}</strong>
+      <span class="muted" style="font-size:.85rem"> &middot; ${new Date(o.created_at).toLocaleDateString()}</span></div>
+      <span class="status s-${esc(String(o.status).toLowerCase())}">${esc(o.status)}</span></div>
+      <ul class="olines">${items}</ul>
+      <div class="muted" style="font-size:.88rem;margin-top:8px">${o.quote_amount != null ? 'Your quote: <b style="color:var(--accent)">$' + esc(o.quote_amount) + '</b> &middot; ' : (o.est_price ? "Estimate: " + esc(o.est_price) + " &middot; " : "")}${esc(o.shipping_method || "")}</div></div>`;
+  }).join("");
+}
+
+/* ===================== PRESENCE (live visitors for admin) ===================== */
+let presence = null;
+function startPresence(){
+  if (!sb || presence) return;
+  try {
+    presence = sb.channel("site-presence", {config:{presence:{key:(crypto.randomUUID ? crypto.randomUUID() : String(Math.random()))}}});
+    presence.subscribe(async st => { if (st === "SUBSCRIBED") await presence.track({who:user ? user.email : "guest", at:new Date().toISOString()}); });
+  } catch (e) {}
+}
+async function refreshPresence(){ try { if (presence) await presence.track({who:user ? user.email : "guest", at:new Date().toISOString()}); } catch (e) {} }
+
+/* ===================== CONNECTION CHECK ===================== */
+async function checkConnection(){
+  const problems = [];
+  if (!sb) problems.push("The Supabase library did not load (check your internet connection).");
+  else {
+    try {
+      const r = await fetch(SUPABASE_URL + "/auth/v1/settings", {headers:{apikey:SUPABASE_KEY}});
+      if (!r.ok) problems.push("Supabase rejected the project key (HTTP " + r.status + "). Check the URL and publishable key.");
+      else {
+        const s = await r.json();
+        if (s.disable_signup) problems.push("Sign-ups are disabled in Supabase (Authentication, Sign In / Providers).");
+        if (s.external && s.external.email === false) problems.push("Email sign-in is turned off in Supabase.");
+        const t = await sb.from("orders").select("id,items,quote_amount,photo_paths").limit(1);
+        if (t.error) problems.push("Database not ready: " + t.error.message + ". Run setup.sql in the Supabase SQL Editor.");
+        const p = await sb.from("profiles").select("id,full_name").limit(1);
+        if (p.error) problems.push("Profiles table not ready: " + p.error.message + ". Run setup.sql.");
+      }
+    } catch (e) { problems.push("Cannot reach Supabase from this page. It may be blocked here, or you are offline."); }
+  }
+  backendOK = problems.length === 0;
+  const b = $("banner");
+  if (!backendOK){
+    console.warn("Clone Craft 3D connection issues:", problems);
+    if (SETUP_MODE){ b.innerHTML = "<b>Setup:</b> " + problems.map(esc).join(" &middot; "); b.style.display = "block"; }
+  } else b.style.display = "none";
+}
+
+/* ===================== ROUTER ===================== */
+const VIEWS = ["home","pricing","guide","order","cart","profile","login","done"];
+const TITLES = {home:"Turn Your Memories & Ideas Into 3D", pricing:"Pricing", guide:"Photo guide", order:"Build your model", cart:"Your cart", profile:"My account", login:"Log in", done:"Order received"};
+function curView(){ let h = (location.hash || "#/home").replace(/^#\/?/, "").split("?")[0] || "home"; return VIEWS.includes(h) ? h : "home"; }
+const onEnter = {cart:renderCart, profile:renderProfile, login:() => { if (mode === "newpw") return; if (user){ location.hash = "#/profile"; } else setMode(mode === "reset" ? "reset" : mode); }};
+function route(){
+  const v = curView();
+  if (v === "profile" && authReady && !user){ afterLogin = "profile"; location.hash = "#/login"; return; }
+  VIEWS.forEach(x => $("v-" + x).classList.toggle("on", x === v));
+  document.querySelectorAll("#nav a[data-v]").forEach(a => a.classList.toggle("on", a.dataset.v === v || (v === "login" && a.dataset.v === "profile")));
+  document.title = TITLES[v] + " | Clone Craft 3D"; window.scrollTo(0, 0);
+  if (onEnter[v]) onEnter[v]();
+}
+window.addEventListener("hashchange", route);
+
+(async function init(){
+  setMode("in"); loadCart();
+  if (sb){ try { const {data} = await sb.auth.getSession(); user = data.session ? data.session.user : null; } catch (e) {} }
+  authReady = true; await onUser(); route(); startPresence(); checkConnection();
+})();
+</script>
+</body>
+</html>
