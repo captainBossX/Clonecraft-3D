@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin | Clone Craft 3D</title>
+  <style>
+    :root{--bg:#0a0e0c;--card:#121a16;--line:#212e27;--text:#e2e9e5;--muted:#8a9c92;--accent:#4fa57c}
+    *{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--text)}
+    header{display:flex;justify-content:space-between;align-items:center;padding:14px 20px;border-bottom:1px solid var(--line)}
+    main{max-width:1200px;margin:auto;padding:24px 20px}a{color:var(--accent)}
+    .tabs{display:flex;gap:8px;margin-bottom:18px}.tabs button,button,input,select{font:inherit}
+    button{border:0;border-radius:8px;padding:9px 14px;background:#2b7653;color:white;font-weight:700;cursor:pointer}
+    button.secondary{background:transparent;border:1px solid var(--line)}
+    button:disabled{opacity:.55}.hidden{display:none!important}
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}@media(max-width:900px){.grid{grid-template-columns:1fr}}
+    .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+    table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
+    th{color:var(--muted);font-size:.82rem}td{font-size:.9rem}.muted{color:var(--muted)}
+    .overflow{overflow:auto}.actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+    input,select{background:#0e1411;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px}
+    input[type=number]{width:100px}.msg{padding:12px;border:1px solid var(--line);border-radius:8px;margin-bottom:16px}
+  </style>
+</head>
+<body>
+  <header><strong>Clone Craft 3D Admin</strong><div><a href="index.html#/home">View website</a> &nbsp; <button class="secondary" id="logout">Log out</button></div></header>
+  <main>
+    <div id="loading" class="card">Checking administrator access...</div>
+    <div id="app" class="hidden">
+      <div id="message" class="msg hidden"></div>
+      <div class="tabs"><button data-tab="orders">Orders</button><button class="secondary" data-tab="users">Users</button></div>
+      <section id="ordersTab">
+        <div class="card overflow"><table>
+          <thead><tr><th>Reference</th><th>Customer</th><th>Email</th><th>Items</th><th>Starting total</th><th>Quote</th><th>Status</th><th>Created</th></tr></thead>
+          <tbody id="ordersBody"><tr><td colspan="8">Loading...</td></tr></tbody>
+        </table></div>
+      </section>
+      <section id="usersTab" class="hidden">
+        <div class="card overflow"><table>
+          <thead><tr><th>Email</th><th>Name</th><th>Phone</th><th>Admin</th><th>Created</th></tr></thead>
+          <tbody id="usersBody"><tr><td colspan="5">Loading...</td></tr></tbody>
+        </table></div>
+      </section>
+    </div>
+  </main>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    "use strict";
+    const SUPABASE_URL = "https://fhkxidoagrvopmhuxifq.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_fYzajF8NBZuSUwGeOLOJJg_EWQtSz_b";
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    const $ = id => document.getElementById(id);
+    const esc = value => String(value == null ? "" : value).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+
+    function showMessage(text, error){
+      const el = $("message"); el.textContent = text; el.className = "msg" + (error ? "" : ""); el.style.borderColor = error ? "#c9605a" : "#4fa57c";
+    }
+
+    async function loadOrders(){
+      const {data, error} = await sb.from("orders").select("*").order("created_at", {ascending:false});
+      if (error) throw error;
+      $("ordersBody").innerHTML = data.length ? data.map(order => {
+        const items = Array.isArray(order.items) ? order.items.map(item => esc(item.summary || item.option || "")).join("<br>") : esc(order.item_type);
+        return `<tr>
+          <td>#${esc(String(order.id).slice(0,8).toUpperCase())}</td>
+          <td><strong>${esc(order.customer_name)}</strong><br><span class="muted">${esc(order.customer_phone || "")}</span></td>
+          <td>${esc(order.customer_email || "")}</td>
+          <td>${items}</td><td>${order.total_price == null ? esc(order.est_price || "Custom quote") : "$" + esc(order.total_price)}</td>
+          <td><input type="number" min="0" step="0.01" value="${order.quote_amount == null ? "" : esc(order.quote_amount)}" data-quote="${esc(order.id)}"></td>
+          <td><select data-status="${esc(order.id)}">
+            ${["New","Quoted","Approved","Scanning","Printing","Ready","Completed","Cancelled"].map(status => `<option ${order.status === status ? "selected" : ""}>${status}</option>`).join("")}
+          </select></td>
+          <td>${order.created_at ? esc(new Date(order.created_at).toLocaleString()) : ""}<br><button data-save="${esc(order.id)}">Save</button></td>
+        </tr>`;
+      }).join("") : `<tr><td colspan="8" class="muted">No orders yet.</td></tr>`;
+    }
+
+    async function loadUsers(){
+      const {data, error} = await sb.from("profiles").select("*").order("created_at", {ascending:false});
+      if (error) throw error;
+      $("usersBody").innerHTML = data.length ? data.map(profile => `<tr>
+        <td>${esc(profile.email)}</td><td>${esc(profile.full_name || "")}</td><td>${esc(profile.phone || "")}</td>
+        <td><button class="${profile.is_admin ? "" : "secondary"}" data-admin="${esc(profile.id)}">${profile.is_admin ? "Admin" : "Make admin"}</button></td>
+        <td>${profile.created_at ? esc(new Date(profile.created_at).toLocaleDateString()) : ""}</td>
+      </tr>`).join("") : `<tr><td colspan="5" class="muted">No registered profiles found.</td></tr>`;
+    }
+
+    document.querySelectorAll("[data-tab]").forEach(button => button.onclick = () => {
+      const tab = button.dataset.tab;
+      document.querySelectorAll("[data-tab]").forEach(b => b.className = b.dataset.tab === tab ? "" : "secondary");
+      $("ordersTab").classList.toggle("hidden", tab !== "orders");
+      $("usersTab").classList.toggle("hidden", tab !== "users");
+      if (tab === "users") loadUsers().catch(e => showMessage(e.message, true));
+    });
+
+    document.addEventListener("click", async event => {
+      const save = event.target.closest("[data-save]");
+      if (save){
+        const id = save.dataset.save, status = document.querySelector(`[data-status="${id}"]`).value;
+        const quoteInput = document.querySelector(`[data-quote="${id}"]`).value;
+        const quote = quoteInput === "" ? null : Number(quoteInput);
+        save.disabled = true;
+        const {error} = await sb.from("orders").update({status, quote_amount:quote, updated_at:new Date().toISOString()}).eq("id", id);
+        save.disabled = false;
+        if (error) showMessage(error.message, true); else showMessage("Order updated.", false);
+        return;
+      }
+      const admin = event.target.closest("[data-admin]");
+      if (admin){
+        const isAdmin = admin.textContent === "Admin";
+        const {error} = await sb.rpc("set_profile_admin", {target_user:admin.dataset.admin, make_admin:!isAdmin});
+        if (error) showMessage(error.message, true);
+        else { await loadUsers(); showMessage("Administrator access updated.", false); }
+      }
+    });
+
+    $("logout").onclick = async () => { await sb.auth.signOut(); location.href = "index.html#/login"; };
+
+    (async () => {
+      const {data:{session}} = await sb.auth.getSession();
+      if (!session){ location.href = "index.html#/login"; return; }
+      const {data:profile, error} = await sb.from("profiles").select("is_admin").eq("id", session.user.id).maybeSingle();
+      if (error || !profile || !profile.is_admin){
+        $("loading").textContent = "You do not have administrator access.";
+        return;
+      }
+      $("loading").classList.add("hidden"); $("app").classList.remove("hidden");
+      await loadOrders();
+    })().catch(error => { $("loading").textContent = "Could not load admin: " + error.message; });
+  </script>
+</body>
+</html>
