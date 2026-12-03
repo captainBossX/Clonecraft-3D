@@ -31,7 +31,7 @@
       <div class="tabs"><button data-tab="orders">Orders</button><button class="secondary" data-tab="users">Users</button></div>
       <section id="ordersTab">
         <div class="card overflow"><table>
-          <thead><tr><th>Reference</th><th>Customer</th><th>Email</th><th>Items</th><th>Starting total</th><th>Quote</th><th>Status</th><th>Created</th></tr></thead>
+          <thead><tr><th>Reference</th><th>Customer / delivery address</th><th>Email</th><th>Items</th><th>Starting total</th><th>Quote</th><th>Status</th><th>Created</th></tr></thead>
           <tbody id="ordersBody"><tr><td colspan="8">Loading...</td></tr></tbody>
         </table></div>
       </section>
@@ -57,15 +57,29 @@
     }
 
     async function loadOrders(){
-      const {data, error} = await sb.from("orders").select("*").order("created_at", {ascending:false});
-      if (error) throw error;
+      const data = await fetchAllOrders();
       $("ordersBody").innerHTML = data.length ? data.map(order => {
-        const items = Array.isArray(order.items) ? order.items.map(item => esc(item.summary || item.option || "") + (item.quantity > 1 ? " &times; " + esc(item.quantity) : "")).join("<br>") : esc(order.item_type);
+        const itemPhotoPaths = Array.isArray(order.items) ? order.items.flatMap(item => Array.isArray(item.photos) ? item.photos : []) : [];
+        const photoPaths = [...new Set([...(Array.isArray(order.photo_paths) ? order.photo_paths : []), ...itemPhotoPaths])];
+        const photos = photoPaths.length
+          ? `<div><button type="button" class="secondary" data-photos="${esc(JSON.stringify(photoPaths))}">View ${photoPaths.length} uploaded photo${photoPaths.length === 1 ? "" : "s"}</button><div data-photo-links hidden></div></div>`
+          : `<span class="muted">No uploaded photos</span>`;
         return `<tr>
           <td>#${esc(String(order.id).slice(0,8).toUpperCase())}</td>
-          <td><strong>${esc(order.customer_name)}</strong><br><span class="muted">${esc(order.customer_phone || "")}</span></td>
-          <td>${esc(order.customer_email || "")}</td>
-          <td>${items}</td><td>${esc(order.est_price || (order.total_price == null ? "Custom quote" : "$" + order.total_price))}</td>
+          <td><strong>${esc(order.customer_name || "Not provided")}</strong><br><span class="muted">${esc(order.customer_phone || "Phone not provided")}</span><br><span class="muted" style="display:block;max-width:280px;overflow-wrap:anywhere;white-space:pre-wrap">Delivery address: ${order.address ? esc(order.address) : "Not provided"}<br>Method: ${esc(order.shipping_method || "Not provided")}${order.notes ? '<br>Order notes: ' + esc(order.notes) : ""}</span></td>
+          <td>${esc(order.customer_email || "Not provided")}</td>
+          <td>${Array.isArray(order.items) && order.items.length ? order.items.map(item => {
+            const details = [];
+            if (item.height != null && item.height !== "") details.push("Height: " + esc(item.height) + " in");
+            if (item.colour) details.push("Colour: " + esc(item.colour));
+            if (item.filament) details.push("Filament: " + esc(item.filament));
+            if (item.unit_price != null) details.push("Unit price: $" + esc(item.unit_price));
+            if (item.line_total != null) details.push("Line total: $" + esc(item.line_total));
+            if (item.est) details.push("Estimate: " + esc(item.est));
+            if (item.notes) details.push("Instructions: " + esc(item.notes));
+            const photoCount = Array.isArray(item.photos) ? item.photos.length : 0;
+            return `<div style="margin-bottom:10px"><strong>${esc(item.summary || item.option || "Item")} &times; ${esc(item.quantity || 1)}</strong>${details.length ? '<br><span class="muted" style="white-space:pre-wrap">' + details.join("<br>") + '</span>' : ""}<br><span class="muted">${photoCount} photo${photoCount === 1 ? "" : "s"}</span></div>`;
+          }).join("") : esc(order.item_type || "Not provided")}<br>${photos}</td><td>${esc(order.est_price || (order.total_price == null ? "Custom quote" : "$" + order.total_price))}</td>
           <td><input type="number" min="0" step="0.01" value="${order.quote_amount == null ? "" : esc(order.quote_amount)}" data-quote="${esc(order.id)}"></td>
           <td><select data-status="${esc(order.id)}">
             ${["Pending","Processing","Shipped","Completed","Quoted","Approved","Scanning","Printing","Ready","Cancelled"].map(status => `<option ${order.status === status ? "selected" : ""}>${status}</option>`).join("")}
@@ -73,6 +87,19 @@
           <td>${order.created_at ? esc(new Date(order.created_at).toLocaleString()) : ""}<br><button data-save="${esc(order.id)}">Save</button></td>
         </tr>`;
       }).join("") : `<tr><td colspan="8" class="muted">No orders yet.</td></tr>`;
+    }
+
+    async function fetchAllOrders(){
+      const pageSize = 500; let offset = 0, total = null; const orders = [];
+      do {
+        const {data, error, count} = await sb.from("orders").select("*", {count:"exact"})
+          .order("created_at", {ascending:false}).order("id", {ascending:false}).range(offset, offset + pageSize - 1);
+        if (error) throw error;
+        if (count == null) throw new Error("Supabase did not return the order count.");
+        total = count; orders.push(...data); offset += data.length;
+        if (!data.length) break;
+      } while (offset < total);
+      return orders;
     }
 
     async function loadUsers(){
@@ -94,6 +121,25 @@
     });
 
     document.addEventListener("click", async event => {
+      const photoButton = event.target.closest("[data-photos]");
+      if (photoButton){
+        const container = photoButton.parentElement.querySelector("[data-photo-links]");
+        photoButton.disabled = true;
+        try {
+          const paths = JSON.parse(photoButton.dataset.photos);
+          if (!Array.isArray(paths) || !paths.every(path => typeof path === "string")) throw new Error("The stored photo list is invalid.");
+          const links = await Promise.all(paths.map(async path => {
+            const {data, error} = await sb.storage.from("order-photos").createSignedUrl(path, 3600);
+            if (error) throw error;
+            if (!data || !data.signedUrl) throw new Error("Supabase did not return a photo link.");
+            return data.signedUrl;
+          }));
+          container.innerHTML = links.map((url, i) => `<a href="${esc(url)}" target="_blank" rel="noopener"><img src="${esc(url)}" alt="Order photo ${i+1}" loading="lazy" style="width:100px;height:100px;object-fit:cover;margin:8px 8px 0 0;border-radius:8px"></a>`).join("");
+          container.hidden = false;
+        } catch (error) { showMessage(error.message, true); }
+        photoButton.disabled = false;
+        return;
+      }
       const save = event.target.closest("[data-save]");
       if (save){
         const id = save.dataset.save, status = document.querySelector(`[data-status="${id}"]`).value;

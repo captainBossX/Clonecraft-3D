@@ -115,11 +115,12 @@
   /* cart */
   .cart-grid{display:grid;grid-template-columns:1.1fr 1fr;gap:24px;align-items:start}
   @media(max-width:900px){.cart-grid{grid-template-columns:1fr}}
-  .citem{display:grid;grid-template-columns:1fr auto auto;gap:14px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line)}
+  .citem{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:14px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line)}
   .citem:last-child{border-bottom:0}
   .cprice{color:var(--accent);font-weight:700;white-space:nowrap}
   .lost{color:var(--warn);font-size:.85rem}
   .total{display:flex;justify-content:space-between;padding-top:14px;font-size:1.1rem}
+  @media(max-width:600px){.citem{grid-template-columns:minmax(0,1fr) auto}.citem>div:first-child{grid-column:1/-1}.citem>.cprice{grid-column:1}.citem>label{grid-column:2}.citem>button{grid-column:2;justify-self:end}}
 
   /* auth + profile */
   .auth{max-width:420px;margin:0 auto}
@@ -359,9 +360,9 @@
           <div class="row"><label>Full name<input id="co_name" required autocomplete="name"></label><label>Phone<input id="co_phone" type="tel" autocomplete="tel"></label></div>
           <label>Delivery method<select id="co_ship"><option>Standard shipping (calculated separately)</option><option>Express shipping (additional cost)</option><option>Local pickup (where offered)</option></select></label>
           <div id="addrFields" style="display:grid;gap:15px">
-            <label>Street address<input id="co_addr" autocomplete="address-line1"></label>
-            <div class="row3"><label>Suburb / town<input id="co_suburb" autocomplete="address-level2"></label><label>State<input id="co_state" autocomplete="address-level1"></label><label>Postcode<input id="co_post" autocomplete="postal-code"></label></div>
-            <label>Country<input id="co_country" value="Australia" autocomplete="country-name"></label>
+            <label>Street address<input id="co_addr" required autocomplete="address-line1"></label>
+            <div class="row3"><label>Suburb / town<input id="co_suburb" required autocomplete="address-level2"></label><label>State<input id="co_state" required autocomplete="address-level1"></label><label>Postcode<input id="co_post" required autocomplete="postal-code"></label></div>
+            <label>Country<input id="co_country" value="Australia" required autocomplete="country-name"></label>
           </div>
           <label>Order notes (optional)<textarea id="co_notes" style="min-height:70px"></textarea></label>
           <label style="display:flex;gap:10px;align-items:center;color:var(--text)"><input id="co_save" type="checkbox" checked style="width:auto"> Save these details to my profile</label>
@@ -717,13 +718,29 @@ function setProg(barId, done, total){ const p = $(barId); p.style.display = "blo
 function saveCart(){ try { localStorage.setItem("cc3d_cart", JSON.stringify(cart)); } catch (e) {} updateBadge(); }
 function loadCart(){
   try { cart = JSON.parse(localStorage.getItem("cc3d_cart") || "[]"); } catch (e) { cart = []; }
-  cart.forEach(it => { it.lost = !!(it.pending && !memFiles.has(it.id)); });
+  cart.forEach(it => {
+    if (it.unitPrice == null && it.price != null) it.unitPrice = Number(it.price) / (Number(it.quantity) || 1);
+    it.lost = !!(it.pending && !memFiles.has(it.id));
+  });
   updateBadge();
 }
 function updateBadge(){ const b = $("cartBadge"); b.textContent = cart.length; b.hidden = !cart.length; }
 function totals(){
-  let sum = 0, custom = false; cart.forEach(i => { if (i.price == null) custom = true; else sum += i.price; });
+  let sum = 0, custom = false;
+  cart.forEach(i => {
+    const quantity = Number(i.quantity) || 1;
+    if (i.unitPrice == null) {
+      if (i.price == null) custom = true;
+      else sum += Number(i.price);
+    } else sum += Number(i.unitPrice) * quantity;
+  });
   return {sum, custom, label: custom ? (sum ? "$" + sum + " + custom quote" : "Custom quote") : "$" + sum};
+}
+function cartItemLabel(it){
+  if (it.unitPrice == null) return it.label || "Custom quote";
+  const quantity = Number(it.quantity) || 1, total = Number(it.unitPrice) * quantity;
+  if (it.cat === "photo" && Number(it.optionIndex) === 1) return "From $" + total + " to $" + (70 * quantity);
+  return (it.cat === "person" ? "$" : "From $") + total;
 }
 
 $("builder").addEventListener("submit", async e => {
@@ -768,7 +785,9 @@ function renderCart(){
       <div class="muted" style="font-size:.85rem">${(it.quantity || 1) + " cop" + ((it.quantity || 1) === 1 ? "y" : "ies")}${it.height ? " &middot; " + esc(it.height) + " in tall" : ""} &middot; ${it.photoCount} photo${it.photoCount === 1 ? "" : "s"}${it.notes ? " &middot; " + esc(it.notes.slice(0,70)) : ""}</div>
       ${it.lost ? '<div class="lost">Photos need to be added again. Please remove this item and re-add it.</div>' : ""}
       ${it.pending && !it.lost ? '<div class="lost">Photos are stored only for this browser session. Keep this page open or select them again after a refresh.</div>' : ""}</div>
-      <div class="cprice">${esc(it.label)}</div><button class="ghost sm" data-rm="${i}">Remove</button></div>`).join("");
+      <div class="cprice">${esc(cartItemLabel(it))}</div>
+      <label style="min-width:76px">Quantity<input type="number" min="1" max="20" step="1" value="${Number(it.quantity) || 1}" data-qty="${i}" aria-label="Quantity for ${esc(it.summary)}"></label>
+      <button class="ghost sm" data-rm="${i}">Remove</button></div>`).join("");
   $("cartTotal").textContent = totals().label;
   const src = profile || {};
   [["co_name", src.full_name], ["co_phone", src.phone], ["co_addr", src.address_line], ["co_suburb", src.suburb], ["co_state", src.state], ["co_post", src.postcode]].forEach(([id, v]) => { if (v && !$(id).value) $(id).value = v; });
@@ -781,6 +800,19 @@ $("cartList").addEventListener("click", async e => {
   const it = cart.splice(+b.dataset.rm, 1)[0]; memFiles.delete(it.id); saveCart(); renderCart();
   if (it.photos.length && sb && user && it.uid === user.id) { try { await sb.storage.from("order-photos").remove(it.photos); } catch (x) {} }
 });
+$("cartList").addEventListener("change", e => {
+  const input = e.target.closest("[data-qty]"); if (!input) return;
+  const index = Number(input.dataset.qty), quantity = Number(input.value);
+  if (!Number.isInteger(quantity) || quantity < 1 || quantity > 20 || !cart[index]) {
+    input.value = cart[index] ? Number(cart[index].quantity) || 1 : 1;
+    toast("Choose a quantity from 1 to 20.");
+    return;
+  }
+  cart[index].quantity = quantity;
+  cart[index].price = cart[index].unitPrice == null ? null : Number(cart[index].unitPrice) * quantity;
+  cart[index].label = cartItemLabel(cart[index]);
+  saveCart(); renderCart();
+});
 
 $("checkout").addEventListener("submit", async e => {
   e.preventDefault(); const out = $("coMsg"); clearMsg(out);
@@ -788,8 +820,8 @@ $("checkout").addEventListener("submit", async e => {
   if (cart.some(i => i.lost)) return msg(out, "Some items need their photos added again. Remove them and re-add.", false);
   const name = $("co_name").value.trim(), pick = $("co_ship").value.startsWith("Local pickup");
   if (!name) return msg(out, "Please enter your full name.", false);
-  if (!pick && (!$("co_addr").value.trim() || !$("co_suburb").value.trim() || !$("co_post").value.trim())) return msg(out, "Please enter your delivery address.", false);
-  if (!sb || backendOK === false) return msg(out, "Online ordering is not ready yet because its Supabase database is unavailable. No order has been submitted. Please try again later or email clonecraft010@gmail.com.", false);
+  if (!pick && ["co_addr","co_suburb","co_state","co_post","co_country"].some(id => !$(id).value.trim())) return msg(out, "Please enter your complete delivery address, including street, suburb, state, postcode and country.", false);
+  if (!sb || backendOK === false) return msg(out, "Online ordering is not ready yet because its Supabase database or photo storage is unavailable. No order has been submitted. Please try again later or email clonecraft010@gmail.com.", false);
   if (!user){ afterLogin = "cart"; toast("Please log in or create an account to place your order"); location.hash = "#/login"; return; }
   const btn = $("placeBtn"); btn.disabled = true;
   try {
@@ -923,6 +955,19 @@ $("pfForm").addEventListener("submit", async e => {
 });
 $("logoutBtn").onclick = async () => { if (sb) await sb.auth.signOut(); toast("Logged out"); location.hash = "#/home"; };
 
+async function fetchAllOrders(){
+  const pageSize = 500; let offset = 0, total = null; const orders = [];
+  do {
+    const {data, error, count} = await sb.from("orders").select("*", {count:"exact"})
+      .eq("user_id", user.id)
+      .order("created_at", {ascending:false}).order("id", {ascending:false}).range(offset, offset + pageSize - 1);
+    if (error) throw error;
+    if (count == null) throw new Error("Supabase did not return the order count.");
+    total = count; orders.push(...data); offset += data.length;
+    if (!data.length) break;
+  } while (offset < total);
+  return orders;
+}
 async function renderProfile(){
   if (!user) return;
   $("pfEmail").textContent = user.email; $("pfAvatar").textContent = ((profile && profile.full_name) || user.email || "?").trim().charAt(0).toUpperCase();
@@ -931,11 +976,12 @@ async function renderProfile(){
   $("pf_name").value = p.full_name || ""; $("pf_phone").value = p.phone || ""; $("pf_addr").value = p.address_line || "";
   $("pf_suburb").value = p.suburb || ""; $("pf_state").value = p.state || ""; $("pf_post").value = p.postcode || ""; $("pf_country").value = p.country || "Australia";
   const box = $("pfOrders"); box.innerHTML = '<div class="muted">Loading...</div>';
-  const {data, error} = await sb.from("orders").select("*").order("created_at", {ascending:false});
-  if (error) { box.innerHTML = '<div class="card muted">We could not load your orders right now.</div>'; return; }
+  let data;
+  try { data = await fetchAllOrders(); }
+  catch (error) { console.error("Could not load customer orders:", error); box.innerHTML = '<div class="card muted">We could not load your orders right now.</div>'; return; }
   if (!data.length) { box.innerHTML = '<div class="card" style="text-align:center"><p>No orders yet.</p><a class="btn" href="#/order" style="margin-top:12px">Build a model</a></div>'; return; }
   box.innerHTML = data.map(o => {
-    const items = Array.isArray(o.items) && o.items.length ? o.items.map(i => `<li>${esc(i.summary)}${i.quantity > 1 ? " &times; " + esc(i.quantity) : ""}${i.height ? " &middot; " + esc(i.height) + " in" : ""} <span style="color:var(--accent)">${esc(i.est || "")}</span></li>`).join("") : `<li>${esc(o.item_type)}</li>`;
+    const items = Array.isArray(o.items) && o.items.length ? o.items.map(i => `<li>${esc(i.summary)} &times; ${esc(i.quantity || 1)}${i.height ? " &middot; " + esc(i.height) + " in" : ""} <span style="color:var(--accent)">${esc(i.est || "")}</span></li>`).join("") : `<li>${esc(o.item_type)}</li>`;
     return `<div class="order-card"><div class="order-top"><div><strong>Order #${esc(String(o.id).slice(0,8).toUpperCase())}</strong>
       <span class="muted" style="font-size:.85rem"> &middot; ${new Date(o.created_at).toLocaleString()}</span></div>
       <span class="status s-${esc(String(o.status).toLowerCase())}">${esc(o.status)}</span></div>
@@ -968,6 +1014,8 @@ async function checkConnection(){
         if (t.error) problems.push("Orders table is not ready: " + t.error.message + ". Run setup.sql in the Supabase SQL Editor.");
         const p = await sb.from("profiles").select("id,full_name").limit(1);
         if (p.error) problems.push("Profiles table is not ready: " + p.error.message + ". Run setup.sql in the Supabase SQL Editor.");
+        const bucket = await sb.storage.getBucket("order-photos");
+        if (bucket.error) problems.push("Order photo storage is not ready: " + bucket.error.message + ". Run setup.sql in the Supabase SQL Editor.");
       }
     } catch (e) { problems.push("Cannot reach Supabase from this page. It may be blocked here, or you are offline."); }
   }
