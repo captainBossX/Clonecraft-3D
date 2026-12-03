@@ -1195,8 +1195,6 @@ async function checkConnection(){
         if (t.error) problems.push("Orders table is not ready: " + t.error.message + ". Run setup.sql in the Supabase SQL Editor.");
         const p = await sb.from("profiles").select("id,full_name").limit(1);
         if (p.error) problems.push("Profiles table is not ready: " + p.error.message + ". Run setup.sql in the Supabase SQL Editor.");
-        const bucket = await sb.storage.getBucket("order-photos");
-        if (bucket.error) problems.push("Order photo storage is not ready: " + bucket.error.message + ". Run setup.sql in the Supabase SQL Editor.");
       }
     } catch (e) { problems.push("Cannot reach Supabase from this page. It may be blocked here, or you are offline."); }
   }
