@@ -44,8 +44,17 @@
   .view{display:none;padding:44px 0 70px;flex:1}
   .view.on{display:block;animation:fade .25s ease}
   @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
-  @media (prefers-reduced-motion:reduce){.view.on{animation:none}html{scroll-behavior:auto}}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:22px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:22px;transition:border-color .2s,transform .2s,box-shadow .2s}
+  a.card:hover{border-color:var(--accent);transform:translateY(-3px);box-shadow:0 12px 30px rgba(0,0,0,.18)}
+  .reveal{opacity:0;transform:translateY(16px);transition:opacity .55s ease var(--reveal-delay,0ms),transform .55s ease var(--reveal-delay,0ms)}
+  .reveal.is-visible{opacity:1;transform:translateY(0)}
+  @media (prefers-reduced-motion:reduce){
+    .view.on{animation:none}
+    html{scroll-behavior:auto}
+    .reveal{opacity:1;transform:none;transition:none}
+    .card,a.card:hover{transform:none;box-shadow:none}
+    button,.btn,.card{transition:none}
+  }
   .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px}
   .tag{display:inline-block;font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);margin-bottom:10px}
 
@@ -706,7 +715,7 @@ function buildModel(spec){
 
 class Viewer{
   constructor(host){
-    this.host = host; this.ok = false; this.vis = false; this.drag = false; this.last = 0; this.grow = 1; this.spec = null; this.json = "";
+    this.host = host; this.ok = false; this.vis = false; this.drag = false; this.last = 0; this.lastFrame = 0; this.grow = 1; this.spec = null; this.json = "";
     if (!window.THREE){ host.insertAdjacentHTML("beforeend", '<div class="v-fallback">3D preview could not load. Check your internet connection and refresh.</div>'); return; }
     try { this.r = new THREE.WebGLRenderer({antialias:true, alpha:true}); }
     catch (e) { host.insertAdjacentHTML("beforeend", '<div class="v-fallback">3D preview is not supported on this device.</div>'); return; }
@@ -732,12 +741,13 @@ class Viewer{
     ring.rotation.x = Math.PI/2; ring.position.y = .17; plinth.receiveShadow = true; plinth.castShadow = true; this.pivot.add(plinth, ring);
     this.stage = new THREE.Group(); this.pivot.add(this.stage);
     this.pivot.rotation.y = -.5;
-    this.auto = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    this.reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    this.auto = !this.reduceMotion;
     const c = this.r.domElement;
-    c.addEventListener("pointerdown", e => { this.drag = true; this.lx = e.clientX; this.ly = e.clientY; try { c.setPointerCapture(e.pointerId); } catch (x) {} });
+    c.addEventListener("pointerdown", e => { if (!e.isPrimary || e.button !== 0) return; this.drag = true; this.lx = e.clientX; this.ly = e.clientY; try { c.setPointerCapture(e.pointerId); } catch (x) {} });
     c.addEventListener("pointermove", e => { if (!this.drag) return; this.pivot.rotation.y += (e.clientX - this.lx) * .012; this.pivot.rotation.x = Math.max(-.2, Math.min(.45, this.pivot.rotation.x + (e.clientY - this.ly) * .004)); this.lx = e.clientX; this.ly = e.clientY; });
     const up = () => { this.drag = false; this.last = performance.now(); };
-    c.addEventListener("pointerup", up); c.addEventListener("pointercancel", up);
+    c.addEventListener("pointerup", up); c.addEventListener("pointercancel", up); c.addEventListener("lostpointercapture", up);
     if ("IntersectionObserver" in window) new IntersectionObserver(es => { this.vis = es[0].isIntersecting; }).observe(host); else this.vis = true;
     this.ok = true; this.loop = this.loop.bind(this); requestAnimationFrame(this.loop);
   }
@@ -751,19 +761,41 @@ class Viewer{
     box.getSize(size); box.getCenter(ctr);
     b.group.position.set(-ctr.x, .17 - box.min.y, -ctr.z);
     this.base = Math.min(5.6 / Math.max(size.x, size.z, .1), 3.7 / Math.max(size.y, .1), 1.6);
-    this.stage.add(b.group); this.grow = .82;
+    this.stage.add(b.group); this.grow = this.reduceMotion ? 1 : .82;
   }
-  loop(){
+  loop(now){
     requestAnimationFrame(this.loop);
     if (!this.vis || document.hidden) return;
     const w = this.host.clientWidth, h = this.host.clientHeight;
     if (!w || !h) return;
+    const dt = this.lastFrame ? Math.min((now - this.lastFrame) / 1000, .05) : 0;
+    this.lastFrame = now;
     if (w !== this.w || h !== this.h){ this.w = w; this.h = h; this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); }
-    if (this.auto && !this.drag && performance.now() - this.last > 1500) this.pivot.rotation.y += .006;
-    this.grow += (1 - this.grow) * .14;
+    if (this.auto && !this.drag && performance.now() - this.last > 1500) this.pivot.rotation.y += .36 * dt;
+    this.grow += (1 - this.grow) * (1 - Math.exp(-12 * dt));
     this.stage.scale.setScalar((this.base || 1) * this.grow);
     this.r.render(this.scene, this.cam);
   }
+}
+
+function initRevealAnimations(){
+  const targets = document.querySelectorAll(".hero-grid > div, main.view section.blk > .grid > .card, main.view section.blk > .tech-grid > .tech-card, main.view .cta-band");
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || !("IntersectionObserver" in window)){
+    targets.forEach(el => el.classList.add("is-visible"));
+    return;
+  }
+  targets.forEach((el,i) => {
+    el.classList.add("reveal");
+    el.style.setProperty("--reveal-delay", (i % 4) * 70 + "ms");
+  });
+  const observer = new IntersectionObserver(entries => {
+    entries.forEach(entry => {
+      if (!entry.isIntersecting) return;
+      entry.target.classList.add("is-visible");
+      observer.unobserve(entry.target);
+    });
+  }, {threshold:.12, rootMargin:"0px 0px -32px 0px"});
+  targets.forEach(el => observer.observe(el));
 }
 
 /* ---------- home showcase ---------- */
@@ -1303,7 +1335,7 @@ function route(){
 window.addEventListener("hashchange", route);
 
 (async function init(){
-  setMode("in"); loadCart();
+  initRevealAnimations(); setMode("in"); loadCart();
   if (sb){ try { const {data} = await sb.auth.getSession(); user = data.session ? data.session.user : null; } catch (e) {} }
   authReady = true; await onUser(); route(); startPresence(); checkConnection();
 })();
