@@ -322,7 +322,7 @@
           <label>Preferred height in inches (optional)<input id="height" type="number" min="1" max="30" step="0.5" placeholder="e.g. 6, 8 or 10"></label>
           <label>Photos (select all at once)
             <input id="photoInput" type="file" accept="image/*" multiple>
-            <small id="photoInfo">20 to 60 clear photos from all angles works best. See the <a href="#/guide">photo guide</a>.</small>
+            <small id="photoInfo">20 to 60 clear photos from all angles works best. Photos that have not uploaded yet stay only in this browser session. See the <a href="#/guide">photo guide</a>.</small>
           </label>
           <div class="thumbs" id="thumbs"></div>
           <label>Instructions<textarea id="notes" placeholder="Pose, colours, details, anything we should know..."></textarea></label>
@@ -749,7 +749,8 @@ function renderCart(){
   $("cartList").innerHTML = cart.map((it,i) => `
     <div class="citem"><div><strong>${esc(it.summary)}</strong>
       <div class="muted" style="font-size:.85rem">${it.height ? esc(it.height) + " in tall &middot; " : ""}${it.photoCount} photo${it.photoCount === 1 ? "" : "s"}${it.notes ? " &middot; " + esc(it.notes.slice(0,70)) : ""}</div>
-      ${it.lost ? '<div class="lost">Photos need to be added again. Please remove this item and re-add it.</div>' : ""}</div>
+      ${it.lost ? '<div class="lost">Photos need to be added again. Please remove this item and re-add it.</div>' : ""}
+      ${it.pending && !it.lost ? '<div class="lost">Photos are stored only for this browser session. Keep this page open or select them again after a refresh.</div>' : ""}</div>
       <div class="cprice">${esc(it.label)}</div><button class="ghost sm" data-rm="${i}">Remove</button></div>`).join("");
   $("cartTotal").textContent = totals().label;
   const src = profile || {};
@@ -915,10 +916,10 @@ function startPresence(){
   if (!sb || presence) return;
   try {
     presence = sb.channel("site-presence", {config:{presence:{key:(crypto.randomUUID ? crypto.randomUUID() : String(Math.random()))}}});
-    presence.subscribe(async st => { if (st === "SUBSCRIBED") await presence.track({who:user ? user.email : "guest", at:new Date().toISOString()}); });
+    presence.subscribe(async st => { if (st === "SUBSCRIBED") await presence.track({who:user ? "member" : "guest", at:new Date().toISOString()}); });
   } catch (e) {}
 }
-async function refreshPresence(){ try { if (presence) await presence.track({who:user ? user.email : "guest", at:new Date().toISOString()}); } catch (e) {} }
+async function refreshPresence(){ try { if (presence) await presence.track({who:user ? "member" : "guest", at:new Date().toISOString()}); } catch (e) {} }
 
 /* ===================== CONNECTION CHECK ===================== */
 async function checkConnection(){
@@ -944,6 +945,7 @@ async function checkConnection(){
   if (!backendOK){
     console.warn("Clone Craft 3D connection issues:", problems);
     if (SETUP_MODE){ b.innerHTML = "<b>Setup:</b> " + problems.map(esc).join(" &middot; "); b.style.display = "block"; }
+    else { b.textContent = "Online ordering is temporarily unavailable. Please try again later or email clonecraft010@gmail.com."; b.style.display = "block"; }
   } else b.style.display = "none";
 }
 
