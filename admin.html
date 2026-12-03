@@ -60,15 +60,15 @@
       const {data, error} = await sb.from("orders").select("*").order("created_at", {ascending:false});
       if (error) throw error;
       $("ordersBody").innerHTML = data.length ? data.map(order => {
-        const items = Array.isArray(order.items) ? order.items.map(item => esc(item.summary || item.option || "")).join("<br>") : esc(order.item_type);
+        const items = Array.isArray(order.items) ? order.items.map(item => esc(item.summary || item.option || "") + (item.quantity > 1 ? " &times; " + esc(item.quantity) : "")).join("<br>") : esc(order.item_type);
         return `<tr>
           <td>#${esc(String(order.id).slice(0,8).toUpperCase())}</td>
           <td><strong>${esc(order.customer_name)}</strong><br><span class="muted">${esc(order.customer_phone || "")}</span></td>
           <td>${esc(order.customer_email || "")}</td>
-          <td>${items}</td><td>${order.total_price == null ? esc(order.est_price || "Custom quote") : "$" + esc(order.total_price)}</td>
+          <td>${items}</td><td>${esc(order.est_price || (order.total_price == null ? "Custom quote" : "$" + order.total_price))}</td>
           <td><input type="number" min="0" step="0.01" value="${order.quote_amount == null ? "" : esc(order.quote_amount)}" data-quote="${esc(order.id)}"></td>
           <td><select data-status="${esc(order.id)}">
-            ${["New","Quoted","Approved","Scanning","Printing","Ready","Completed","Cancelled"].map(status => `<option ${order.status === status ? "selected" : ""}>${status}</option>`).join("")}
+            ${["Pending","Processing","Shipped","Completed","Quoted","Approved","Scanning","Printing","Ready","Cancelled"].map(status => `<option ${order.status === status ? "selected" : ""}>${status}</option>`).join("")}
           </select></td>
           <td>${order.created_at ? esc(new Date(order.created_at).toLocaleString()) : ""}<br><button data-save="${esc(order.id)}">Save</button></td>
         </tr>`;

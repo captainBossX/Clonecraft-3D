@@ -131,7 +131,7 @@
   .order-card{border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:12px;background:var(--bg2)}
   .order-top{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center}
   .status{font-size:.78rem;font-weight:700;padding:3px 10px;border-radius:99px;border:1px solid var(--line);background:var(--card2)}
-  .s-new{color:#9db3a7}.s-quoted,.s-approved{color:var(--warn)}.s-scanning,.s-printing{color:#7fb7d4}.s-ready,.s-completed{color:var(--ok)}.s-cancelled{color:var(--bad)}
+  .s-new,.s-pending{color:#9db3a7}.s-quoted,.s-approved{color:var(--warn)}.s-scanning,.s-printing,.s-processing,.s-shipped{color:#7fb7d4}.s-ready,.s-completed{color:var(--ok)}.s-cancelled{color:var(--bad)}
   .olines{margin:10px 0 0;padding-left:18px;color:var(--muted);font-size:.9rem}
   .done{text-align:center;max-width:520px;margin:30px auto}
   .check{width:64px;height:64px;border-radius:50%;background:var(--btn);display:grid;place-items:center;margin:0 auto 18px;font-size:1.9rem;color:var(--btn-text)}
@@ -315,6 +315,7 @@
           <label>What are we making?<select id="catSel"></select></label>
           <label id="subWrap" hidden><span id="subLabel">Type</span><select id="subSel"></select></label>
           <label><span id="optLabel">Option</span><select id="optSel"></select></label>
+          <label>Number of copies<input id="quantity" type="number" min="1" max="20" step="1" value="1" required></label>
           <div id="colourWrap">
             <label>Colour<select id="colourSel"><option>Multicolour</option><option>Single colour</option></select></label>
             <div class="swrow" id="orderSw" style="margin-top:10px" hidden></div>
@@ -428,6 +429,7 @@
     <div class="check">&#10003;</div>
     <h2>Order received!</h2>
     <p class="muted" style="margin:10px 0">Thanks! Your order reference is <b id="doneRef" style="color:var(--accent)"></b>.<br>We will review your photos and send your final quote.</p>
+    <p class="muted" id="doneTotal" hidden></p>
     <div class="cta" style="justify-content:center;margin-top:20px"><a class="btn" href="#/profile">View my orders</a><a class="btn ghost" href="#/home">Back to home</a></div>
   </div></div>
 </main>
@@ -643,7 +645,7 @@ $("catSel").innerHTML = Object.keys(CATS).map(k => `<option value="${k}">${esc(C
 let lastCat = "";
 function builderState(){
   const cat = $("catSel").value, c = CATS[cat], idx = Math.max(0, $("optSel").selectedIndex), multi = !c.colour || $("colourSel").value === "Multicolour";
-  return {cat, c, idx, multi, sub:$("subSel").value, option:$("optSel").value, colour:c.colour ? $("colourSel").value : null};
+  return {cat, c, idx, multi, sub:$("subSel").value, option:$("optSel").value, colour:c.colour ? $("colourSel").value : null, quantity:Number($("quantity").value)};
 }
 function refreshBuilder(){
   const cat = $("catSel").value, c = CATS[cat];
@@ -657,12 +659,19 @@ function refreshBuilder(){
   }
   const s = builderState();
   $("orderSw").hidden = !(c.colour && $("colourSel").value === "Single colour");
-  $("estPrice").textContent = priceFor(cat, s.idx, s.multi).label;
+  if (!Number.isInteger(s.quantity) || s.quantity < 1 || s.quantity > 20) $("estPrice").textContent = "Choose 1 to 20 copies";
+  else {
+    const price = priceFor(cat, s.idx, s.multi);
+    $("estPrice").textContent = price.n == null ? price.label
+      : cat === "photo" && s.idx === 1 ? "From $" + (price.n * s.quantity) + " to $" + (70 * s.quantity)
+      : s.quantity > 1 ? (cat === "person" ? "$" : "From $") + (price.n * s.quantity)
+      : price.label;
+  }
   let kind = "person", count = 1;
   if (cat === "person") count = s.idx + 1; else kind = KIND[s.sub] || "other";
   orderV.setModel({kind, count, multi:s.multi, filament:bs.fil});
 }
-["catSel","subSel","optSel","colourSel"].forEach(id => $(id).addEventListener("change", refreshBuilder));
+["catSel","subSel","optSel","colourSel","quantity"].forEach(id => $(id).addEventListener("change", refreshBuilder));
 mkSwatches($("orderSw"), () => bs.fil, h => { bs.fil = h; refreshBuilder(); });
 refreshBuilder();
 document.querySelectorAll("[data-pick]").forEach(a => a.addEventListener("click", () => { $("catSel").value = a.dataset.pick; refreshBuilder(); }));
@@ -724,11 +733,19 @@ $("builder").addEventListener("submit", async e => {
   if (files.length > 100) return msg($("addMsg"), "Please add 100 photos or fewer.", false);
   if (files.length < 20 && !confirm("You added only " + files.length + " photo(s). We recommend 20 or more for a good model. Add to cart anyway?")) return;
   const s = builderState(), pr = priceFor(s.cat, s.idx, s.multi), btn = $("addBtn");
+  if (!Number.isInteger(s.quantity) || s.quantity < 1 || s.quantity > 20) return msg($("addMsg"), "Choose a quantity from 1 to 20.", false);
+  const label = pr.n == null ? pr.label
+    : s.cat === "photo" && s.idx === 1 ? "From $" + (pr.n * s.quantity) + " to $" + (70 * s.quantity)
+    : s.quantity > 1 ? (s.cat === "person" ? "$" : "From $") + (pr.n * s.quantity)
+    : pr.label;
   const it = {
     id:"i" + Date.now() + Math.random().toString(36).slice(2,6), cat:s.cat,
     summary:s.c.name + ": " + s.option + (s.c.sub ? " (" + s.sub + ")" : "") + (s.colour ? " - " + s.colour : ""),
-    option:s.option, subject:s.c.sub ? s.sub : "Person", colour:s.colour, filament:s.colour === "Single colour" ? "#" + bs.fil.toString(16).padStart(6,"0") : null,
-    height:$("height").value || "", notes:$("notes").value.trim(), price:pr.n, label:pr.label, photos:[], photoCount:files.length, pending:true, uid:null
+    option:s.option, optionIndex:s.idx, subject:s.c.sub ? s.sub : "Person", sub:s.c.sub ? s.sub : null,
+    colour:s.colour, filament:s.colour === "Single colour" ? "#" + bs.fil.toString(16).padStart(6,"0") : null,
+    quantity:s.quantity, height:$("height").value || "", notes:$("notes").value.trim(),
+    unitPrice:pr.n, price:pr.n == null ? null : pr.n * s.quantity, label,
+    photos:[], photoCount:files.length, pending:true, uid:null
   };
   btn.disabled = true;
   try {
@@ -748,7 +765,7 @@ function renderCart(){
   if (!cart.length) return;
   $("cartList").innerHTML = cart.map((it,i) => `
     <div class="citem"><div><strong>${esc(it.summary)}</strong>
-      <div class="muted" style="font-size:.85rem">${it.height ? esc(it.height) + " in tall &middot; " : ""}${it.photoCount} photo${it.photoCount === 1 ? "" : "s"}${it.notes ? " &middot; " + esc(it.notes.slice(0,70)) : ""}</div>
+      <div class="muted" style="font-size:.85rem">${(it.quantity || 1) + " cop" + ((it.quantity || 1) === 1 ? "y" : "ies")}${it.height ? " &middot; " + esc(it.height) + " in tall" : ""} &middot; ${it.photoCount} photo${it.photoCount === 1 ? "" : "s"}${it.notes ? " &middot; " + esc(it.notes.slice(0,70)) : ""}</div>
       ${it.lost ? '<div class="lost">Photos need to be added again. Please remove this item and re-add it.</div>' : ""}
       ${it.pending && !it.lost ? '<div class="lost">Photos are stored only for this browser session. Keep this page open or select them again after a refresh.</div>' : ""}</div>
       <div class="cprice">${esc(it.label)}</div><button class="ghost sm" data-rm="${i}">Remove</button></div>`).join("");
@@ -783,17 +800,34 @@ $("checkout").addEventListener("submit", async e => {
       }
     }
     btn.textContent = "Placing order...";
-    const t = totals(), all = cart.flatMap(i => i.photos);
+    const items = cart.map(i => ({
+      category:i.cat,
+      option_index:Number.isInteger(i.optionIndex) ? i.optionIndex : CATS[i.cat].opts.indexOf(i.option),
+      subject:i.subject,
+      sub:i.sub || (i.cat === "object" || i.cat === "photo" ? i.subject : null),
+      colour:i.colour,
+      filament:i.filament,
+      quantity:i.quantity || 1,
+      height:i.height,
+      notes:i.notes,
+      photos:i.photos
+    }));
     const address = pick ? "Local pickup" : [$("co_addr").value.trim(), $("co_suburb").value.trim(), $("co_state").value.trim(), $("co_post").value.trim(), $("co_country").value.trim()].filter(Boolean).join(", ");
-    const items = cart.map(i => ({summary:i.summary, option:i.option, subject:i.subject, colour:i.colour, filament:i.filament, height:i.height, notes:i.notes, est:i.label, photos:i.photos}));
-    const {data, error} = await sb.from("orders").insert({
-      user_id:user.id, customer_name:name, customer_email:user.email, customer_phone:$("co_phone").value.trim(),
-      item_type:cart.map(i => i.summary).join(" | ").slice(0, 600), notes:$("co_notes").value.trim(),
-      photo_path:all[0] || null, photo_paths:all, est_price:t.label, total_price:t.custom ? null : t.sum, items, shipping_method:$("co_ship").value, address
-    }).select("id").single();
+    const {data, error} = await sb.rpc("place_order", {
+      p_customer_name:name,
+      p_customer_phone:$("co_phone").value.trim(),
+      p_order_notes:$("co_notes").value.trim(),
+      p_shipping_method:$("co_ship").value,
+      p_address:address,
+      p_items:items
+    });
     if (error) throw error;
+    const order = Array.isArray(data) ? data[0] : data;
+    if (!order || !order.id) throw new Error("Supabase did not confirm that the order was saved. Please try again.");
     if ($("co_save").checked) await saveProfile({full_name:name, phone:$("co_phone").value.trim(), address_line:$("co_addr").value.trim(), suburb:$("co_suburb").value.trim(), state:$("co_state").value.trim(), postcode:$("co_post").value.trim(), country:$("co_country").value.trim()}, true);
-    cart = []; saveCart(); $("doneRef").textContent = "#" + String(data.id).slice(0,8).toUpperCase();
+    cart = []; saveCart(); $("doneRef").textContent = "#" + String(order.id).slice(0,8).toUpperCase();
+    $("doneTotal").textContent = order.est_price || "Starting total confirmed by Supabase.";
+    $("doneTotal").hidden = false;
     location.hash = "#/done";
   } catch (err) { msg(out, "Something went wrong: " + (err.message || err), false); }
   $("coProg").style.display = "none"; btn.disabled = false; btn.textContent = "Place order";
@@ -901,12 +935,12 @@ async function renderProfile(){
   if (error) { box.innerHTML = '<div class="card muted">We could not load your orders right now.</div>'; return; }
   if (!data.length) { box.innerHTML = '<div class="card" style="text-align:center"><p>No orders yet.</p><a class="btn" href="#/order" style="margin-top:12px">Build a model</a></div>'; return; }
   box.innerHTML = data.map(o => {
-    const items = Array.isArray(o.items) && o.items.length ? o.items.map(i => `<li>${esc(i.summary)}${i.height ? " &middot; " + esc(i.height) + " in" : ""} <span style="color:var(--accent)">${esc(i.est || "")}</span></li>`).join("") : `<li>${esc(o.item_type)}</li>`;
+    const items = Array.isArray(o.items) && o.items.length ? o.items.map(i => `<li>${esc(i.summary)}${i.quantity > 1 ? " &times; " + esc(i.quantity) : ""}${i.height ? " &middot; " + esc(i.height) + " in" : ""} <span style="color:var(--accent)">${esc(i.est || "")}</span></li>`).join("") : `<li>${esc(o.item_type)}</li>`;
     return `<div class="order-card"><div class="order-top"><div><strong>Order #${esc(String(o.id).slice(0,8).toUpperCase())}</strong>
-      <span class="muted" style="font-size:.85rem"> &middot; ${new Date(o.created_at).toLocaleDateString()}</span></div>
+      <span class="muted" style="font-size:.85rem"> &middot; ${new Date(o.created_at).toLocaleString()}</span></div>
       <span class="status s-${esc(String(o.status).toLowerCase())}">${esc(o.status)}</span></div>
       <ul class="olines">${items}</ul>
-      <div class="muted" style="font-size:.88rem;margin-top:8px">${o.quote_amount != null ? 'Your quote: <b style="color:var(--accent)">$' + esc(o.quote_amount) + '</b> &middot; ' : (o.total_price != null ? "Starting total: $" + esc(o.total_price) + " &middot; " : (o.est_price ? "Estimate: " + esc(o.est_price) + " &middot; " : ""))}${esc(o.shipping_method || "")}</div></div>`;
+      <div class="muted" style="font-size:.88rem;margin-top:8px">${o.quote_amount != null ? 'Your quote: <b style="color:var(--accent)">$' + esc(o.quote_amount) + '</b> &middot; ' : (o.est_price ? "Starting total: " + esc(o.est_price) + " &middot; " : (o.total_price != null ? "Starting total: $" + esc(o.total_price) + " &middot; " : ""))}${esc(o.shipping_method || "")}</div></div>`;
   }).join("");
 }
 
@@ -930,7 +964,7 @@ async function checkConnection(){
       const r = await fetch(SUPABASE_URL + "/auth/v1/settings", {headers:{apikey:SUPABASE_KEY}});
       if (!r.ok) problems.push("Supabase rejected the project key (HTTP " + r.status + "). Check the URL and publishable key.");
       else {
-        const t = await sb.from("orders").select("id,customer_email,total_price,items,quote_amount,photo_paths,created_at").limit(1);
+        const t = await sb.from("orders").select("id,user_id,customer_email,total_price,items,quote_amount,photo_paths,status,created_at").limit(1);
         if (t.error) problems.push("Orders table is not ready: " + t.error.message + ". Run setup.sql in the Supabase SQL Editor.");
         const p = await sb.from("profiles").select("id,full_name").limit(1);
         if (p.error) problems.push("Profiles table is not ready: " + p.error.message + ". Run setup.sql in the Supabase SQL Editor.");
