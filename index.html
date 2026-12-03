@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0a0e0c">
 <meta name="description" content="Clone Craft 3D turns your photos of people, cars, trucks, furniture and kitchens into custom 3D printed models.">
+<meta property="og:title" content="Clone Craft 3D | Turn Your Memories &amp; Ideas Into 3D">
+<meta property="og:description" content="Create a custom 3D printed model from photos of people, vehicles, furniture and more.">
+<meta property="og:type" content="website">
+<link rel="canonical" href="https://captainbossx.github.io/Clonecraft-3D/">
 <title>Clone Craft 3D | Turn Your Memories &amp; Ideas Into 3D</title>
 <style>
   :root{
@@ -130,9 +134,24 @@
   @media(max-width:900px){.pf-grid{grid-template-columns:1fr}}
   .avatar{width:56px;height:56px;border-radius:50%;background:var(--btn);color:var(--btn-text);display:grid;place-items:center;font-weight:800;font-size:1.3rem}
   .order-card{border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:12px;background:var(--bg2)}
+  .order-card>summary{list-style:none;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+  .order-card>summary::-webkit-details-marker{display:none}
+  .order-card>summary:after{content:"View details +";color:var(--accent);font-size:.82rem}
+  .order-card[open]>summary:after{content:"Hide details -"}
+  .order-card[open]>summary{padding-bottom:12px;border-bottom:1px solid var(--line)}
   .order-top{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center}
+  .order-details{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-top:12px}
+  .order-details>div{overflow-wrap:anywhere}
+  .order-details b{display:block;color:var(--muted);font-size:.78rem;text-transform:uppercase;letter-spacing:.06em}
+  .order-lines{margin:12px 0;padding-left:20px}
+  .order-lines li{margin:6px 0}
+  .status-history{margin-top:12px}
+  .profile-photo{width:64px;height:64px;border-radius:50%;object-fit:cover;border:1px solid var(--line)}
+  .admin-tools{display:grid;grid-template-columns:minmax(220px,2fr) minmax(160px,1fr);gap:14px;margin-bottom:16px}
+  @media(max-width:600px){.admin-tools{grid-template-columns:1fr}}
+  .legal{max-width:820px}
   .status{font-size:.78rem;font-weight:700;padding:3px 10px;border-radius:99px;border:1px solid var(--line);background:var(--card2)}
-  .s-new,.s-pending{color:#9db3a7}.s-quoted,.s-approved{color:var(--warn)}.s-scanning,.s-printing,.s-processing,.s-shipped{color:#7fb7d4}.s-ready,.s-completed{color:var(--ok)}.s-cancelled{color:var(--bad)}
+  .s-new,.s-pending{color:#9db3a7}.s-quoted,.s-approved,.s-confirmed{color:var(--warn)}.s-scanning,.s-printing,.s-processing,.s-shipped{color:#7fb7d4}.s-ready,.s-completed,.s-delivered{color:var(--ok)}.s-cancelled{color:var(--bad)}
   .olines{margin:10px 0 0;padding-left:18px;color:var(--muted);font-size:.9rem}
   .done{text-align:center;max-width:520px;margin:30px auto}
   .check{width:64px;height:64px;border-radius:50%;background:var(--btn);display:grid;place-items:center;margin:0 auto 18px;font-size:1.9rem;color:var(--btn-text)}
@@ -401,16 +420,24 @@
       <div class="card">
         <div style="display:flex;gap:14px;align-items:center;margin-bottom:18px">
           <div class="avatar" id="pfAvatar">?</div>
+          <img class="profile-photo" id="pfAvatarImage" alt="Your profile photo" hidden>
           <div><div id="pfEmail" style="font-weight:700;word-break:break-all"></div><div class="muted" style="font-size:.85rem" id="pfSince"></div></div>
         </div>
         <form id="pfForm" novalidate>
-          <label>Full name<input id="pf_name" autocomplete="name"></label>
-          <label>Phone<input id="pf_phone" type="tel" autocomplete="tel"></label>
-          <label>Street address<input id="pf_addr" autocomplete="address-line1"></label>
+          <label>Display name<input id="pf_name" maxlength="200" autocomplete="name"></label>
+          <label>Biography (optional)<textarea id="pf_bio" maxlength="1000" placeholder="A little about you..."></textarea></label>
+          <label>Phone<input id="pf_phone" type="tel" maxlength="50" autocomplete="tel"></label>
+          <label>Street address<input id="pf_addr" maxlength="200" autocomplete="address-line1"></label>
           <div class="row"><label>Suburb / town<input id="pf_suburb"></label><label>State<input id="pf_state"></label></div>
           <div class="row"><label>Postcode<input id="pf_post"></label><label>Country<input id="pf_country" value="Australia"></label></div>
           <button type="submit">Save details</button>
           <div class="msg" id="pfMsg"></div>
+        </form>
+        <form id="avatarForm" style="margin-top:18px">
+          <label>Profile picture<input id="pfAvatarFile" type="file" accept="image/jpeg,image/png,image/webp"></label>
+          <small class="muted">JPEG, PNG or WebP, up to 5 MB. Only you and administrators can access it.</small>
+          <button type="submit" id="avatarBtn">Upload profile picture</button>
+          <div class="msg" id="avatarMsg" role="status" aria-live="polite"></div>
         </form>
         <button class="ghost" id="logoutBtn" style="margin-top:14px;width:100%">Log out</button>
       </div>
@@ -431,13 +458,74 @@
     <h2>Order received!</h2>
     <p class="muted" style="margin:10px 0">Thanks! Your order reference is <b id="doneRef" style="color:var(--accent)"></b>.<br>We will review your photos and send your final quote.</p>
     <p class="muted" id="doneTotal" hidden></p>
+    <div id="doneSummary" class="order-details" style="text-align:left"></div>
     <div class="cta" style="justify-content:center;margin-top:20px"><a class="btn" href="#/profile">View my orders</a><a class="btn ghost" href="#/home">Back to home</a></div>
   </div></div>
+</main>
+
+<!-- ============ TRUST & LEGAL ============ -->
+<main class="view" id="v-privacy">
+  <div class="wrap legal">
+    <span class="tag">Privacy</span><h2>Privacy policy</h2>
+    <p class="sub">Draft policy. Please review it for your business and local privacy requirements and add an effective date before relying on it.</p>
+    <div class="card">
+      <h3>Information we handle</h3>
+      <p>When you create an account or place an order, we handle your account email, display name, phone number, delivery details, order selections and instructions, and the photos you upload. The site also uses browser storage for your cart and Supabase authentication.</p>
+      <h4>How it is used</h4>
+      <p>Information is used to manage your account, review and fulfil orders, contact you about quotes and delivery, and operate the website. Order photos are stored in private Supabase Storage, not a public image bucket.</p>
+      <h4>Providers and access</h4>
+      <p>Authentication, database and file storage are provided by the configured Supabase project. If order confirmation email is enabled, order details are sent to the configured email provider for delivery to you. Customer accounts can access their own profile and orders; administrators can access order information to fulfil requests.</p>
+      <h4>Retention and your choices</h4>
+      <p><strong>Business owner: add your retention period, deletion-request process, and any additional recipients or analytics before publication.</strong> To ask about the personal information associated with your account, contact <a href="mailto:clonecraft010@gmail.com">clonecraft010@gmail.com</a>.</p>
+      <p>This draft does not state a business legal name, jurisdiction, retention guarantee, or legal compliance claim because those details have not been provided.</p>
+    </div>
+  </div>
+</main>
+<main class="view" id="v-terms">
+  <div class="wrap legal">
+    <span class="tag">Terms</span><h2>Terms and conditions</h2>
+    <p class="sub">Draft for review. Confirm the legal business name, governing jurisdiction and consumer-law terms before relying on this page.</p>
+    <div class="card">
+      <h3>Custom orders and quotes</h3>
+      <p>Prices shown are starting estimates. A final quote is confirmed after reviewing the submitted photos and requested specifications. Placing an online request does not take payment and is not confirmation that a final price has been accepted.</p>
+      <h4>Photos and instructions</h4>
+      <p>Only submit photos and instructions you are authorised to share. Contact the business if you need to correct an order or discuss a concern.</p>
+      <h4>Changes, cancellations and refunds</h4>
+      <p><strong>Business owner: add the applicable change, cancellation, refund, warranty and dispute terms, reviewed for your jurisdiction.</strong> Do not treat this placeholder as a waiver of statutory consumer rights.</p>
+      <h4>Business details</h4>
+      <p><strong>Business owner: insert the legal business name and jurisdiction-specific details before publication.</strong> Contact: <a href="mailto:clonecraft010@gmail.com">clonecraft010@gmail.com</a>.</p>
+    </div>
+  </div>
+</main>
+<main class="view" id="v-delivery">
+  <div class="wrap legal">
+    <span class="tag">Orders and delivery</span><h2>Order and delivery information</h2>
+    <div class="card">
+      <h3>How orders work</h3>
+      <p>Submit your model choices, specifications and photos. The business reviews your request and confirms a final quote before invoicing. No payment is taken by this website.</p>
+      <h4>Delivery choices</h4>
+      <p>Standard shipping is calculated separately. Express shipping may cost extra. Local pickup is available where offered. Enter a complete delivery address for shipped orders.</p>
+      <h4>Timing and issues</h4>
+      <p><strong>Business owner: add realistic processing and delivery estimates, the regions served, and how customers should report a delayed or damaged parcel.</strong> Contact <a href="mailto:clonecraft010@gmail.com">clonecraft010@gmail.com</a> with order questions.</p>
+    </div>
+  </div>
+</main>
+<main class="view" id="v-contact">
+  <div class="wrap legal">
+    <span class="tag">Contact</span><h2>Contact Clone Craft 3D</h2>
+    <div class="card">
+      <p>For order questions, quotes, delivery details, or privacy requests, email <a href="mailto:clonecraft010@gmail.com">clonecraft010@gmail.com</a>.</p>
+      <p style="margin-top:14px"><strong>Business owner: add a postal address and usual response hours if you want them published.</strong></p>
+    </div>
+  </div>
 </main>
 
 <footer>
   <div><b style="color:var(--text)">Clone Craft 3D</b> &middot; Turn Your Memories &amp; Ideas Into 3D.</div>
   <div style="margin-top:4px">Questions? <a href="mailto:clonecraft010@gmail.com">clonecraft010@gmail.com</a></div>
+  <nav aria-label="Policies and information" style="justify-content:center;margin-top:8px">
+    <a href="#/privacy">Privacy</a><a href="#/terms">Terms</a><a href="#/delivery">Order &amp; delivery</a><a href="#/contact">Contact</a>
+  </nav>
   <div style="margin-top:6px">&copy; <span id="yr"></span> Clone Craft 3D</div>
 </footer>
 <div id="toast" role="status" aria-live="polite"></div>
@@ -459,7 +547,7 @@ $("yr").textContent = new Date().getFullYear();
 let sb = null;
 try { if (window.supabase) sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY); } catch (e) { console.warn("Supabase unavailable", e); }
 let user = null, profile = null, authReady = false, afterLogin = "profile", backendOK = null;
-let cart = [], memFiles = new Map();
+let cart = [], memFiles = new Map(), checkoutSubmitting = false;
 
 let toastT;
 function toast(t){ const el = $("toast"); el.textContent = t; el.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("show"), 3200); }
@@ -790,7 +878,7 @@ function renderCart(){
       <button class="ghost sm" data-rm="${i}">Remove</button></div>`).join("");
   $("cartTotal").textContent = totals().label;
   const src = profile || {};
-  [["co_name", src.full_name], ["co_phone", src.phone], ["co_addr", src.address_line], ["co_suburb", src.suburb], ["co_state", src.state], ["co_post", src.postcode]].forEach(([id, v]) => { if (v && !$(id).value) $(id).value = v; });
+  [["co_name", src.full_name], ["co_phone", src.phone], ["co_addr", src.address_line], ["co_suburb", src.suburb], ["co_state", src.state], ["co_post", src.postcode], ["co_country", src.country]].forEach(([id, v]) => { if (v && !$(id).value) $(id).value = v; });
   toggleAddr();
 }
 function toggleAddr(){ const pick = $("co_ship").value.startsWith("Local pickup"); $("addrFields").hidden = pick; }
@@ -815,7 +903,8 @@ $("cartList").addEventListener("change", e => {
 });
 
 $("checkout").addEventListener("submit", async e => {
-  e.preventDefault(); const out = $("coMsg"); clearMsg(out);
+  e.preventDefault(); if (checkoutSubmitting) return;
+  const out = $("coMsg"); clearMsg(out);
   if (!cart.length) return;
   if (cart.some(i => i.lost)) return msg(out, "Some items need their photos added again. Remove them and re-add.", false);
   const name = $("co_name").value.trim(), pick = $("co_ship").value.startsWith("Local pickup");
@@ -823,7 +912,7 @@ $("checkout").addEventListener("submit", async e => {
   if (!pick && ["co_addr","co_suburb","co_state","co_post","co_country"].some(id => !$(id).value.trim())) return msg(out, "Please enter your complete delivery address, including street, suburb, state, postcode and country.", false);
   if (!sb || backendOK === false) return msg(out, "Online ordering is not ready yet because its Supabase database or photo storage is unavailable. No order has been submitted. Please try again later or email clonecraft010@gmail.com.", false);
   if (!user){ afterLogin = "cart"; toast("Please log in or create an account to place your order"); location.hash = "#/login"; return; }
-  const btn = $("placeBtn"); btn.disabled = true;
+  const btn = $("placeBtn"); checkoutSubmitting = true; btn.disabled = true;
   try {
     for (const it of cart){
       if (it.pending){
@@ -856,13 +945,27 @@ $("checkout").addEventListener("submit", async e => {
     if (error) throw error;
     const order = Array.isArray(data) ? data[0] : data;
     if (!order || !order.id) throw new Error("Supabase did not confirm that the order was saved. Please try again.");
-    if ($("co_save").checked) await saveProfile({full_name:name, phone:$("co_phone").value.trim(), address_line:$("co_addr").value.trim(), suburb:$("co_suburb").value.trim(), state:$("co_state").value.trim(), postcode:$("co_post").value.trim(), country:$("co_country").value.trim()}, true);
-    cart = []; saveCart(); $("doneRef").textContent = "#" + String(order.id).slice(0,8).toUpperCase();
+    const notices = [];
+    if ($("co_save").checked) {
+      try { await saveProfile({full_name:name, phone:$("co_phone").value.trim(), address_line:$("co_addr").value.trim(), suburb:$("co_suburb").value.trim(), state:$("co_state").value.trim(), postcode:$("co_post").value.trim(), country:$("co_country").value.trim()}); }
+      catch (profileError) { console.error("Order succeeded but profile details could not be saved:", profileError); notices.push("Your order is safe, but we could not save these details to your profile."); }
+    }
+    try {
+      const {error:emailError} = await sb.functions.invoke("order-confirmation", {body:{order_id:order.id}});
+      if (emailError) throw emailError;
+    } catch (emailError) {
+      console.warn("Order confirmation email was not sent:", emailError);
+      notices.push("We could not send a confirmation email. Your order is saved and available in your profile.");
+    }
+    const orderSummary = cart.map(item => `${item.summary} x ${item.quantity || 1} - ${cartItemLabel(item)}`).join("\n");
+    cart = []; saveCart();
+    $("doneRef").textContent = "#" + String(order.id).toUpperCase();
     $("doneTotal").textContent = order.est_price || "Starting total confirmed by Supabase.";
     $("doneTotal").hidden = false;
+    $("doneSummary").textContent = `${orderSummary}\nDelivery: ${address}${notices.length ? "\n\n" + notices.join("\n") : ""}`.trim();
     location.hash = "#/done";
   } catch (err) { msg(out, "Something went wrong: " + (err.message || err), false); }
-  $("coProg").style.display = "none"; btn.disabled = false; btn.textContent = "Place order";
+  finally { $("coProg").style.display = "none"; btn.disabled = false; btn.textContent = "Place order"; checkoutSubmitting = false; }
 });
 
 /* ===================== AUTH ===================== */
@@ -919,7 +1022,11 @@ $("authForm").addEventListener("submit", async e => {
 async function onUser(){
   profile = null; loadCart();
   if (user && sb){
-    try { const {data} = await sb.from("profiles").select("*").eq("id", user.id).maybeSingle(); profile = data || null; } catch (e) {}
+    try {
+      const {data, error} = await sb.from("profiles").select("*").eq("id", user.id).maybeSingle();
+      if (error) throw error;
+      profile = data || null;
+    } catch (error) { console.error("Could not load customer profile:", error); }
   }
   const name = (profile && profile.full_name) || (user && user.email) || "";
   $("acctLink").textContent = user ? (name.length > 16 ? name.slice(0,15) + "..." : name || "Account") : "Log in";
@@ -938,20 +1045,47 @@ if (sb) sb.auth.onAuthStateChange((ev, s) => {
 });
 
 /* ===================== PROFILE ===================== */
-async function saveProfile(v, quiet){
-  if (!sb || !user) return;
+async function saveProfile(v){
+  if (!sb || !user) throw new Error("Please sign in before saving profile details.");
   let r = await sb.from("profiles").update(v).eq("id", user.id).select();
   if (!r.error && (!r.data || !r.data.length)) r = await sb.from("profiles").insert(Object.assign({id:user.id, email:user.email}, v)).select();
-  if (r.error){ if (!quiet) throw r.error; return; }
+  if (r.error) throw r.error;
   profile = Object.assign({}, profile, v, {id:user.id});
-  const n = v.full_name || user.email; $("acctLink").textContent = n.length > 16 ? n.slice(0,15) + "..." : n;
+  const n = profile.full_name || user.email;
+  $("acctLink").textContent = n.length > 16 ? n.slice(0,15) + "..." : n;
+  $("pfAvatar").textContent = n.trim().charAt(0).toUpperCase() || "?";
 }
 $("pfForm").addEventListener("submit", async e => {
   e.preventDefault(); const out = $("pfMsg"); clearMsg(out);
   try {
-    await saveProfile({full_name:$("pf_name").value.trim(), phone:$("pf_phone").value.trim(), address_line:$("pf_addr").value.trim(), suburb:$("pf_suburb").value.trim(), state:$("pf_state").value.trim(), postcode:$("pf_post").value.trim(), country:$("pf_country").value.trim()});
+    await saveProfile({full_name:$("pf_name").value.trim(), bio:$("pf_bio").value.trim(), phone:$("pf_phone").value.trim(), address_line:$("pf_addr").value.trim(), suburb:$("pf_suburb").value.trim(), state:$("pf_state").value.trim(), postcode:$("pf_post").value.trim(), country:$("pf_country").value.trim()});
     msg(out, "Details saved.", true);
   } catch (err) { msg(out, "Could not save: " + (err.message || err), false); }
+});
+$("avatarForm").addEventListener("submit", async e => {
+  e.preventDefault(); const out = $("avatarMsg"), file = $("pfAvatarFile").files[0], btn = $("avatarBtn");
+  clearMsg(out);
+  if (!user || !sb) return msg(out, "Please log in to upload a profile picture.", false);
+  if (!file) return msg(out, "Choose a profile picture first.", false);
+  const extensions = {"image/jpeg":"jpg","image/png":"png","image/webp":"webp"};
+  if (!extensions[file.type] || file.size > 5 * 1024 * 1024) return msg(out, "Choose a JPEG, PNG or WebP image up to 5 MB.", false);
+  const oldPath = profile && profile.avatar_path;
+  const path = `${user.id}/avatar-${Date.now()}-${Math.random().toString(36).slice(2,8)}.${extensions[file.type]}`;
+  const originalText = btn.textContent; btn.disabled = true; btn.textContent = "Uploading...";
+  try {
+    const {error:uploadError} = await sb.storage.from("profile-photos").upload(path, file, {contentType:file.type, cacheControl:"3600"});
+    if (uploadError) throw uploadError;
+    try { await saveProfile({avatar_path:path}); }
+    catch (error) { await sb.storage.from("profile-photos").remove([path]); throw error; }
+    if (oldPath) {
+      const {error:removeError} = await sb.storage.from("profile-photos").remove([oldPath]);
+      if (removeError) console.warn("Could not remove the previous profile picture:", removeError);
+    }
+    await renderProfileAvatar();
+    $("pfAvatarFile").value = "";
+    msg(out, "Profile picture updated.", true);
+  } catch (error) { msg(out, "Could not update your picture: " + (error.message || error), false); }
+  finally { btn.disabled = false; btn.textContent = originalText; }
 });
 $("logoutBtn").onclick = async () => { if (sb) await sb.auth.signOut(); toast("Logged out"); location.hash = "#/home"; };
 
@@ -973,22 +1107,69 @@ async function renderProfile(){
   $("pfEmail").textContent = user.email; $("pfAvatar").textContent = ((profile && profile.full_name) || user.email || "?").trim().charAt(0).toUpperCase();
   $("pfSince").textContent = "Member since " + new Date(user.created_at || Date.now()).toLocaleDateString(undefined, {month:"long", year:"numeric"});
   const p = profile || {};
-  $("pf_name").value = p.full_name || ""; $("pf_phone").value = p.phone || ""; $("pf_addr").value = p.address_line || "";
+  $("pf_name").value = p.full_name || ""; $("pf_bio").value = p.bio || ""; $("pf_phone").value = p.phone || ""; $("pf_addr").value = p.address_line || "";
   $("pf_suburb").value = p.suburb || ""; $("pf_state").value = p.state || ""; $("pf_post").value = p.postcode || ""; $("pf_country").value = p.country || "Australia";
+  try { await renderProfileAvatar(); }
+  catch (error) { console.error("Could not load profile picture:", error); msg($("avatarMsg"), "Your profile picture could not be loaded.", false); }
   const box = $("pfOrders"); box.innerHTML = '<div class="muted">Loading...</div>';
   let data;
   try { data = await fetchAllOrders(); }
   catch (error) { console.error("Could not load customer orders:", error); box.innerHTML = '<div class="card muted">We could not load your orders right now.</div>'; return; }
   if (!data.length) { box.innerHTML = '<div class="card" style="text-align:center"><p>No orders yet.</p><a class="btn" href="#/order" style="margin-top:12px">Build a model</a></div>'; return; }
   box.innerHTML = data.map(o => {
-    const items = Array.isArray(o.items) && o.items.length ? o.items.map(i => `<li>${esc(i.summary)} &times; ${esc(i.quantity || 1)}${i.height ? " &middot; " + esc(i.height) + " in" : ""} <span style="color:var(--accent)">${esc(i.est || "")}</span></li>`).join("") : `<li>${esc(o.item_type)}</li>`;
-    return `<div class="order-card"><div class="order-top"><div><strong>Order #${esc(String(o.id).slice(0,8).toUpperCase())}</strong>
-      <span class="muted" style="font-size:.85rem"> &middot; ${new Date(o.created_at).toLocaleString()}</span></div>
-      <span class="status s-${esc(String(o.status).toLowerCase())}">${esc(o.status)}</span></div>
-      <ul class="olines">${items}</ul>
-      <div class="muted" style="font-size:.88rem;margin-top:8px">${o.quote_amount != null ? 'Your quote: <b style="color:var(--accent)">$' + esc(o.quote_amount) + '</b> &middot; ' : (o.est_price ? "Starting total: " + esc(o.est_price) + " &middot; " : (o.total_price != null ? "Starting total: $" + esc(o.total_price) + " &middot; " : ""))}${esc(o.shipping_method || "")}</div></div>`;
+    const items = Array.isArray(o.items) && o.items.length ? o.items.map(i => `<li><strong>${esc(i.summary || i.option || "Item")} &times; ${esc(i.quantity || 1)}</strong><div class="muted">${i.height ? "Height: " + esc(i.height) + " in. " : ""}${i.colour ? "Colour: " + esc(i.colour) + ". " : ""}${i.filament ? "Filament: " + esc(i.filament) + ". " : ""}${i.unit_price != null ? "Unit: $" + esc(i.unit_price) + ". " : ""}${i.line_total != null ? "Line total: $" + esc(i.line_total) + ". " : ""}${esc(i.est || "")}${i.notes ? "<br>Instructions: " + esc(i.notes) : ""}</div></li>`).join("") : `<li>${esc(o.item_type || "Order item details unavailable")}</li>`;
+    const statusClass = String(o.status || "pending").toLowerCase().replace(/[^a-z0-9-]/g, "");
+    const total = o.est_price || (o.total_price == null ? "Custom quote" : "$" + o.total_price);
+    return `<details class="order-card">
+      <summary><span><strong>Order #${esc(String(o.id).toUpperCase())}</strong><br><span class="muted">${o.created_at ? esc(new Date(o.created_at).toLocaleString()) : "Date unavailable"}</span></span><span class="status s-${statusClass}">${esc(o.status || "Pending")}</span><span class="muted">${esc(total)}</span></summary>
+      <div class="order-details">
+        <div><b>Reference</b>${esc(String(o.id).toUpperCase())}</div>
+        <div><b>Name on order</b>${esc(o.customer_name || "Not provided")}</div>
+        <div><b>Email on order</b>${esc(o.customer_email || "Not provided")}</div>
+        <div><b>Phone on order</b>${esc(o.customer_phone || "Not provided")}</div>
+        <div><b>Placed</b>${o.created_at ? esc(new Date(o.created_at).toLocaleString()) : "Not available"}</div>
+        <div><b>Last updated</b>${o.updated_at ? esc(new Date(o.updated_at).toLocaleString()) : "Not available"}</div>
+        <div><b>Delivery method</b>${esc(o.shipping_method || "Not provided")}</div>
+        <div><b>Delivery address</b>${esc(o.address || "Not provided")}</div>
+        <div><b>Starting total</b>${esc(total)}</div>
+        <div><b>Quote</b>${o.quote_amount != null ? "$" + esc(o.quote_amount) : "Not quoted yet"}</div>
+        <div><b>Order notes</b>${esc(o.notes || "None")}</div>
+      </div>
+      <ul class="order-lines">${items}</ul>
+      <details class="status-history" data-history-order="${esc(o.id)}"><summary>Status history</summary><div data-history-list class="muted">Open to load status history.</div></details>
+    </details>`;
   }).join("");
 }
+
+async function renderProfileAvatar(){
+  const image = $("pfAvatarImage");
+  image.hidden = true; $("pfAvatar").hidden = false;
+  if (!user || !profile || !profile.avatar_path) return;
+  const {data, error} = await sb.storage.from("profile-photos").createSignedUrl(profile.avatar_path, 600);
+  if (error) throw error;
+  if (!data || !data.signedUrl) throw new Error("Supabase did not return a signed profile photo URL.");
+  image.src = data.signedUrl;
+  image.hidden = false; $("pfAvatar").hidden = true;
+}
+
+async function loadStatusHistory(orderId, target){
+  target.textContent = "Loading status history...";
+  try {
+    const {data, error} = await sb.from("order_status_history").select("old_status,new_status,changed_at").eq("order_id", orderId).order("changed_at", {ascending:true});
+    if (error) throw error;
+    target.innerHTML = data.length ? data.map(item => `<div>${esc(item.old_status)} &rarr; <strong>${esc(item.new_status)}</strong><br><span class="muted">${esc(new Date(item.changed_at).toLocaleString())}</span></div>`).join("") : "No status changes have been recorded yet.";
+  } catch (error) {
+    console.error("Could not load order status history:", error);
+    target.textContent = "Status history is unavailable. Please try again later.";
+    delete target.parentElement.dataset.loaded;
+  }
+}
+$("pfOrders").addEventListener("toggle", event => {
+  const detail = event.target;
+  if (!detail.matches("details[data-history-order]") || !detail.open || detail.dataset.loaded) return;
+  detail.dataset.loaded = "true";
+  loadStatusHistory(detail.dataset.historyOrder, detail.querySelector("[data-history-list]"));
+}, true);
 
 /* ===================== PRESENCE (live visitors for admin) ===================== */
 let presence = null;
@@ -1029,8 +1210,8 @@ async function checkConnection(){
 }
 
 /* ===================== ROUTER ===================== */
-const VIEWS = ["home","pricing","guide","order","cart","profile","login","done"];
-const TITLES = {home:"Turn Your Memories & Ideas Into 3D", pricing:"Pricing", guide:"Photo guide", order:"Build your model", cart:"Your cart", profile:"My account", login:"Log in", done:"Order received"};
+const VIEWS = ["home","pricing","guide","order","cart","profile","login","done","privacy","terms","delivery","contact"];
+const TITLES = {home:"Turn Your Memories & Ideas Into 3D", pricing:"Pricing", guide:"Photo guide", order:"Build your model", cart:"Your cart", profile:"My account", login:"Log in", done:"Order received", privacy:"Privacy", terms:"Terms", delivery:"Order & delivery", contact:"Contact"};
 function curView(){ let h = (location.hash || "#/home").replace(/^#\/?/, "").split("?")[0] || "home"; return VIEWS.includes(h) ? h : "home"; }
 const onEnter = {cart:renderCart, profile:renderProfile, login:() => { if (mode === "newpw") return; if (user){ location.hash = "#/profile"; } else setMode(mode === "reset" ? "reset" : mode); }};
 function route(){

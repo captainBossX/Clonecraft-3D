@@ -3,23 +3,36 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0a0e0c">
   <title>Admin | Clone Craft 3D</title>
   <style>
     :root{--bg:#0a0e0c;--card:#121a16;--line:#212e27;--text:#e2e9e5;--muted:#8a9c92;--accent:#4fa57c}
     *{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--text)}
-    header{display:flex;justify-content:space-between;align-items:center;padding:14px 20px;border-bottom:1px solid var(--line)}
+    header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 20px;border-bottom:1px solid var(--line)}
     main{max-width:1200px;margin:auto;padding:24px 20px}a{color:var(--accent)}
     .tabs{display:flex;gap:8px;margin-bottom:18px}.tabs button,button,input,select{font:inherit}
     button{border:0;border-radius:8px;padding:9px 14px;background:#2b7653;color:white;font-weight:700;cursor:pointer}
     button.secondary{background:transparent;border:1px solid var(--line)}
-    button:disabled{opacity:.55}.hidden{display:none!important}
+    button:disabled{opacity:.55;cursor:wait}.hidden{display:none!important}
     .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}@media(max-width:900px){.grid{grid-template-columns:1fr}}
     .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
     table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
     th{color:var(--muted);font-size:.82rem}td{font-size:.9rem}.muted{color:var(--muted)}
     .overflow{overflow:auto}.actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-    input,select{background:#0e1411;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px}
+    input,select{background:#0e1411;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px;max-width:100%}
     input[type=number]{width:100px}.msg{padding:12px;border:1px solid var(--line);border-radius:8px;margin-bottom:16px}
+    :focus-visible{outline:2px solid #65c893;outline-offset:2px}
+    .tools{display:grid;grid-template-columns:minmax(220px,2fr) minmax(160px,1fr) minmax(160px,1fr);gap:12px;margin-bottom:16px}
+    label{display:grid;gap:5px;color:var(--muted);font-size:.85rem}
+    .order-ref{overflow-wrap:anywhere;max-width:220px}
+    .order-detail{margin-top:8px}
+    .order-detail summary{cursor:pointer;color:var(--accent)}
+    .detail-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;padding:10px 0}
+    .detail-grid>div{overflow-wrap:anywhere;white-space:pre-wrap}
+    .detail-grid b{display:block;color:var(--muted);font-size:.78rem;text-transform:uppercase}
+    .photo-links img{width:84px;height:84px;object-fit:cover;margin:6px;border-radius:8px}
+    @media(max-width:720px){.tools{grid-template-columns:1fr 1fr}.tools label:first-child{grid-column:1/-1}main{padding:16px 10px}}
+    @media(max-width:420px){.tools{grid-template-columns:1fr}.tools label:first-child{grid-column:auto}}
   </style>
 </head>
 <body>
@@ -27,11 +40,17 @@
   <main>
     <div id="loading" class="card">Checking administrator access...</div>
     <div id="app" class="hidden">
-      <div id="message" class="msg hidden"></div>
+      <div id="message" class="msg hidden" role="status" aria-live="polite"></div>
       <div class="tabs"><button data-tab="orders">Orders</button><button class="secondary" data-tab="users">Users</button></div>
       <section id="ordersTab">
+        <div class="tools" role="search" aria-label="Filter customer orders">
+          <label for="orderSearch">Search by reference, customer or email<input id="orderSearch" type="search" autocomplete="off"></label>
+          <label for="statusFilter">Filter by status<select id="statusFilter"><option value="">All statuses</option></select></label>
+          <label for="sortOrders">Sort orders<select id="sortOrders"><option value="newest">Newest first</option><option value="oldest">Oldest first</option></select></label>
+        </div>
+        <p id="orderCount" class="muted" aria-live="polite"></p>
         <div class="card overflow"><table>
-          <thead><tr><th>Reference</th><th>Customer / delivery address</th><th>Email</th><th>Items</th><th>Starting total</th><th>Quote</th><th>Status</th><th>Created</th></tr></thead>
+          <thead><tr><th>Reference</th><th>Customer</th><th>Delivery</th><th>Products</th><th>Starting estimate</th><th>Quote</th><th>Status</th><th>Dates / action</th></tr></thead>
           <tbody id="ordersBody"><tr><td colspan="8">Loading...</td></tr></tbody>
         </table></div>
       </section>
@@ -56,43 +75,92 @@
       const el = $("message"); el.textContent = text; el.className = "msg" + (error ? "" : ""); el.style.borderColor = error ? "#c9605a" : "#4fa57c";
     }
 
-    async function loadOrders(){
-      const data = await fetchAllOrders();
-      $("ordersBody").innerHTML = data.length ? data.map(order => {
-        const itemPhotoPaths = Array.isArray(order.items) ? order.items.flatMap(item => Array.isArray(item.photos) ? item.photos : []) : [];
-        const photoPaths = [...new Set([...(Array.isArray(order.photo_paths) ? order.photo_paths : []), ...itemPhotoPaths])];
-        const photos = photoPaths.length
-          ? `<div><button type="button" class="secondary" data-photos="${esc(JSON.stringify(photoPaths))}">View ${photoPaths.length} uploaded photo${photoPaths.length === 1 ? "" : "s"}</button><div data-photo-links hidden></div></div>`
-          : `<span class="muted">No uploaded photos</span>`;
-        return `<tr>
-          <td>#${esc(String(order.id).slice(0,8).toUpperCase())}</td>
-          <td><strong>${esc(order.customer_name || "Not provided")}</strong><br><span class="muted">${esc(order.customer_phone || "Phone not provided")}</span><br><span class="muted" style="display:block;max-width:280px;overflow-wrap:anywhere;white-space:pre-wrap">Delivery address: ${order.address ? esc(order.address) : "Not provided"}<br>Method: ${esc(order.shipping_method || "Not provided")}${order.notes ? '<br>Order notes: ' + esc(order.notes) : ""}</span></td>
-          <td>${esc(order.customer_email || "Not provided")}</td>
-          <td>${Array.isArray(order.items) && order.items.length ? order.items.map(item => {
-            const details = [];
-            if (item.height != null && item.height !== "") details.push("Height: " + esc(item.height) + " in");
-            if (item.colour) details.push("Colour: " + esc(item.colour));
-            if (item.filament) details.push("Filament: " + esc(item.filament));
-            if (item.unit_price != null) details.push("Unit price: $" + esc(item.unit_price));
-            if (item.line_total != null) details.push("Line total: $" + esc(item.line_total));
-            if (item.est) details.push("Estimate: " + esc(item.est));
-            if (item.notes) details.push("Instructions: " + esc(item.notes));
-            const photoCount = Array.isArray(item.photos) ? item.photos.length : 0;
-            return `<div style="margin-bottom:10px"><strong>${esc(item.summary || item.option || "Item")} &times; ${esc(item.quantity || 1)}</strong>${details.length ? '<br><span class="muted" style="white-space:pre-wrap">' + details.join("<br>") + '</span>' : ""}<br><span class="muted">${photoCount} photo${photoCount === 1 ? "" : "s"}</span></div>`;
-          }).join("") : esc(order.item_type || "Not provided")}<br>${photos}</td><td>${esc(order.est_price || (order.total_price == null ? "Custom quote" : "$" + order.total_price))}</td>
-          <td><input type="number" min="0" step="0.01" value="${order.quote_amount == null ? "" : esc(order.quote_amount)}" data-quote="${esc(order.id)}"></td>
-          <td><select data-status="${esc(order.id)}">
-            ${["Pending","Processing","Shipped","Completed","Quoted","Approved","Scanning","Printing","Ready","Cancelled"].map(status => `<option ${order.status === status ? "selected" : ""}>${status}</option>`).join("")}
-          </select></td>
-          <td>${order.created_at ? esc(new Date(order.created_at).toLocaleString()) : ""}<br><button data-save="${esc(order.id)}">Save</button></td>
-        </tr>`;
-      }).join("") : `<tr><td colspan="8" class="muted">No orders yet.</td></tr>`;
+    const ORDER_STATUSES = ["Pending","Confirmed","Processing","Shipped","Delivered","Cancelled"];
+    let allOrders = [];
+
+    function orderItemsMarkup(items, fallback){
+      if (!Array.isArray(items) || !items.length) return esc(fallback || "No item details");
+      return `<ul>${items.map(item => {
+        const detail = [];
+        if (item.category) detail.push("Type: " + esc(item.category));
+        if (item.option) detail.push("Option: " + esc(item.option));
+        if (item.subject) detail.push("Subject: " + esc(item.subject));
+        if (item.height) detail.push("Height: " + esc(item.height) + " in");
+        if (item.colour) detail.push("Colour: " + esc(item.colour));
+        if (item.filament) detail.push("Filament: " + esc(item.filament));
+        if (item.unit_price != null) detail.push("Unit price: $" + esc(item.unit_price));
+        if (item.line_total != null) detail.push("Line total: $" + esc(item.line_total));
+        if (item.est) detail.push("Estimate: " + esc(item.est));
+        if (item.notes) detail.push("Instructions: " + esc(item.notes));
+        const photos = Array.isArray(item.photos) ? item.photos.length : 0;
+        return `<li><strong>${esc(item.summary || item.option || "Item")} &times; ${esc(item.quantity || 1)}</strong><div class="muted">${detail.join(" · ")}</div><span class="muted">${photos} photo${photos === 1 ? "" : "s"}</span></li>`;
+      }).join("")}</ul>`;
     }
+
+    function orderRow(order){
+      const id = String(order.id);
+      const items = Array.isArray(order.items) ? order.items : [];
+      const photoPaths = [...new Set([...(Array.isArray(order.photo_paths) ? order.photo_paths : []), ...items.flatMap(item => Array.isArray(item.photos) ? item.photos : [])])];
+      const status = order.status || "Pending";
+      const statuses = [...new Set([...ORDER_STATUSES, status])];
+      const total = order.est_price || (order.total_price == null ? "Custom quote" : "$" + order.total_price);
+      const photos = photoPaths.length
+        ? `<button type="button" class="secondary" data-photos="${esc(JSON.stringify(photoPaths))}">View ${photoPaths.length} uploaded photo${photoPaths.length === 1 ? "" : "s"}</button><div class="photo-links" data-photo-links hidden></div>`
+        : `<span class="muted">No uploaded photos</span>`;
+      return `<tr>
+        <td><strong class="order-ref">#${esc(id.toUpperCase())}</strong><details class="order-detail"><summary>Full order details</summary>
+          <div class="detail-grid">
+            <div><b>Reference</b>${esc(id.toUpperCase())}</div>
+            <div><b>Customer</b>${esc(order.customer_name || "Not provided")}</div>
+            <div><b>Email</b>${esc(order.customer_email || "Not provided")}</div>
+            <div><b>Phone</b>${esc(order.customer_phone || "Not provided")}</div>
+            <div><b>Delivery address</b>${esc(order.address || "Not provided")}</div>
+            <div><b>Delivery method</b>${esc(order.shipping_method || "Not provided")}</div>
+            <div><b>Order notes</b>${esc(order.notes || "None")}</div>
+            <div><b>Starting total</b>${esc(total)}</div>
+            <div><b>Admin quote</b>${order.quote_amount == null ? "Not set" : "$" + esc(order.quote_amount)}</div>
+            <div><b>Created</b>${order.created_at ? esc(new Date(order.created_at).toLocaleString()) : "Not available"}</div>
+            <div><b>Last updated</b>${order.updated_at ? esc(new Date(order.updated_at).toLocaleString()) : "Not available"}</div>
+          </div>
+          <h4>Products and specifications</h4>${orderItemsMarkup(items, order.item_type)}
+          ${photos}
+          <details data-history-order="${esc(id)}"><summary>Status history</summary><div class="muted" data-history-list>Open to load status history.</div></details>
+        </details></td>
+        <td><strong>${esc(order.customer_name || "Not provided")}</strong><br><span class="muted">${esc(order.customer_email || "Not provided")}<br>${esc(order.customer_phone || "Phone not provided")}</span></td>
+        <td style="max-width:240px;overflow-wrap:anywhere;white-space:pre-wrap">${esc(order.address || "Not provided")}<br><span class="muted">${esc(order.shipping_method || "")}</span></td>
+        <td>${items.map(item => `${esc(item.summary || item.option || "Item")} &times; ${esc(item.quantity || 1)}`).join("<br>") || esc(order.item_type || "Not provided")}</td>
+        <td>${esc(total)}</td>
+        <td><input type="number" min="0" step="0.01" aria-label="Quote for order ${esc(id)}" value="${order.quote_amount == null ? "" : esc(order.quote_amount)}" data-quote="${esc(id)}"></td>
+        <td><select aria-label="Status for order ${esc(id)}" data-status="${esc(id)}">${statuses.map(value => `<option value="${esc(value)}" ${status === value ? "selected" : ""}>${esc(value)}</option>`).join("")}</select></td>
+        <td>${order.created_at ? esc(new Date(order.created_at).toLocaleString()) : "Not available"}<br><span class="muted">Updated: ${order.updated_at ? esc(new Date(order.updated_at).toLocaleString()) : "Not available"}</span><br><button data-save="${esc(id)}">Save</button></td>
+      </tr>`;
+    }
+
+    function renderOrders(){
+      const query = $("orderSearch").value.trim().toLowerCase().replace(/^#/, "");
+      const selectedStatus = $("statusFilter").value;
+      const direction = $("sortOrders").value === "oldest" ? 1 : -1;
+      const rows = allOrders.filter(order => {
+        const matchesStatus = !selectedStatus || order.status === selectedStatus;
+        const haystack = [order.id, order.customer_name, order.customer_email].join(" ").toLowerCase();
+        return matchesStatus && (!query || haystack.includes(query));
+      }).sort((a,b) => direction * (new Date(a.created_at || 0) - new Date(b.created_at || 0)));
+      $("orderCount").textContent = `Showing ${rows.length} of ${allOrders.length} order${allOrders.length === 1 ? "" : "s"}`;
+      $("ordersBody").innerHTML = rows.length ? rows.map(orderRow).join("") : `<tr><td colspan="8" class="muted">No orders match these filters.</td></tr>`;
+    }
+
+    async function loadOrders(){
+      allOrders = await fetchAllOrders();
+      const statuses = [...new Set([...ORDER_STATUSES, ...allOrders.map(order => order.status).filter(Boolean)])];
+      $("statusFilter").innerHTML = `<option value="">All statuses</option>` + statuses.map(status => `<option value="${esc(status)}">${esc(status)}</option>`).join("");
+      renderOrders();
+    }
+    ["orderSearch","statusFilter","sortOrders"].forEach(id => $(id).addEventListener(id === "orderSearch" ? "input" : "change", renderOrders));
 
     async function fetchAllOrders(){
       const pageSize = 500; let offset = 0, total = null; const orders = [];
       do {
-        const {data, error, count} = await sb.from("orders").select("*", {count:"exact"})
+        const {data, error, count} = await sb.from("orders").select("id,customer_name,customer_email,customer_phone,item_type,notes,photo_paths,est_price,total_price,quote_amount,items,shipping_method,address,status,created_at,updated_at", {count:"exact"})
           .order("created_at", {ascending:false}).order("id", {ascending:false}).range(offset, offset + pageSize - 1);
         if (error) throw error;
         if (count == null) throw new Error("Supabase did not return the order count.");
@@ -103,7 +171,7 @@
     }
 
     async function loadUsers(){
-      const {data, error} = await sb.from("profiles").select("*").order("created_at", {ascending:false});
+      const {data, error} = await sb.from("profiles").select("id,email,full_name,phone,is_admin,created_at").order("created_at", {ascending:false});
       if (error) throw error;
       $("usersBody").innerHTML = data.length ? data.map(profile => `<tr>
         <td>${esc(profile.email)}</td><td>${esc(profile.full_name || "")}</td><td>${esc(profile.phone || "")}</td>
@@ -134,7 +202,7 @@
             if (!data || !data.signedUrl) throw new Error("Supabase did not return a photo link.");
             return data.signedUrl;
           }));
-          container.innerHTML = links.map((url, i) => `<a href="${esc(url)}" target="_blank" rel="noopener"><img src="${esc(url)}" alt="Order photo ${i+1}" loading="lazy" style="width:100px;height:100px;object-fit:cover;margin:8px 8px 0 0;border-radius:8px"></a>`).join("");
+          container.innerHTML = links.map((url, i) => `<a href="${esc(url)}" target="_blank" rel="noopener"><img src="${esc(url)}" alt="Order photo ${i+1}" loading="lazy"></a>`).join("");
           container.hidden = false;
         } catch (error) { showMessage(error.message, true); }
         photoButton.disabled = false;
@@ -142,23 +210,59 @@
       }
       const save = event.target.closest("[data-save]");
       if (save){
-        const id = save.dataset.save, status = document.querySelector(`[data-status="${id}"]`).value;
-        const quoteInput = document.querySelector(`[data-quote="${id}"]`).value;
+        const id = save.dataset.save, statusInput = document.querySelector(`[data-status="${id}"]`), quoteInput = document.querySelector(`[data-quote="${id}"]`).value;
         const quote = quoteInput === "" ? null : Number(quoteInput);
+        if (quote !== null && (!Number.isFinite(quote) || quote < 0)){
+          showMessage("Enter a non-negative quote amount.", true);
+          return;
+        }
         save.disabled = true;
-        const {error} = await sb.from("orders").update({status, quote_amount:quote, updated_at:new Date().toISOString()}).eq("id", id);
-        save.disabled = false;
-        if (error) showMessage(error.message, true); else showMessage("Order updated.", false);
+        try {
+          const {error} = await sb.from("orders").update({status:statusInput.value, quote_amount:quote}).eq("id", id);
+          if (error) throw error;
+          try {
+            await loadOrders();
+            showMessage("Order updated.", false);
+          } catch (refreshError) {
+            console.error("Order updated but the order list could not be refreshed:", refreshError);
+            showMessage("Order updated, but the list could not be refreshed. Reload the page to see the latest values.", true);
+          }
+        } catch (error) { showMessage("Could not update order: " + error.message, true); }
+        finally { save.disabled = false; }
         return;
       }
       const admin = event.target.closest("[data-admin]");
       if (admin){
         const isAdmin = admin.textContent === "Admin";
-        const {error} = await sb.rpc("set_profile_admin", {target_user:admin.dataset.admin, make_admin:!isAdmin});
-        if (error) showMessage(error.message, true);
-        else { await loadUsers(); showMessage("Administrator access updated.", false); }
+        admin.disabled = true;
+        try {
+          const {error} = await sb.rpc("set_profile_admin", {target_user:admin.dataset.admin, make_admin:!isAdmin});
+          if (error) throw error;
+          await loadUsers(); showMessage("Administrator access updated.", false);
+        } catch (error) { showMessage("Could not update administrator access: " + error.message, true); }
+        finally { admin.disabled = false; }
       }
     });
+
+    document.addEventListener("toggle", event => {
+      const detail = event.target;
+      if (!detail.matches("details[data-history-order]") || !detail.open || detail.dataset.loaded) return;
+      detail.dataset.loaded = "true";
+      loadStatusHistory(detail.dataset.historyOrder, detail.querySelector("[data-history-list]"));
+    }, true);
+
+    async function loadStatusHistory(orderId, target){
+      target.textContent = "Loading status history...";
+      try {
+        const {data, error} = await sb.from("order_status_history").select("old_status,new_status,changed_at").eq("order_id", orderId).order("changed_at", {ascending:true});
+        if (error) throw error;
+        target.innerHTML = data.length ? data.map(item => `<div>${esc(item.old_status)} &rarr; <strong>${esc(item.new_status)}</strong><br><span class="muted">${esc(new Date(item.changed_at).toLocaleString())}</span></div>`).join("") : "No status changes have been recorded yet.";
+      } catch (error) {
+        console.error("Could not load order status history:", error);
+        target.textContent = "Status history is unavailable. Apply the tracking migration and try again.";
+        delete target.parentElement.dataset.loaded;
+      }
+    }
 
     $("logout").onclick = async () => { await sb.auth.signOut(); location.href = "index.html#/login"; };
 
